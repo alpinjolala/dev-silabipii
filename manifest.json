@@ -1,0 +1,16 @@
+{
+  "name": "SILabIPII — Sistem Informasi Laboratorium Prodi IPII",
+  "short_name": "SILabIPII",
+  "description": "Portal Layanan, Peminjaman, E-Sertifikat & Validasi QR Laboratorium Prodi IPII UIN Antasari",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1eefa",
+  "theme_color": "#6c5ce7",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%236c5ce7'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='800' font-size='76'%3EIPII%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

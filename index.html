@@ -1,0 +1,1396 @@
+<!-- SILabIPII v2.0.0 — Full-Stack Turbo SPA Frontend (Google Sites / Vercel / GitHub Pages Ready) -->
+<!DOCTYPE html>
+<html lang="id" data-bs-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6c5ce7" />
+    <title>SILABIPII v2.0.0 - Sistem Informasi Laboratorium Prodi IPII UIN Antasari</title>
+    <link rel="manifest" href="manifest.json" />
+
+    <!-- Fonts & UI Libraries -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css?v=2.0.0" />
+  </head>
+  <body>
+    <!-- Top Progress Bar & Delayed Full Loader -->
+    <div id="topProgressBar"></div>
+    <div id="fullPageLoader">
+      <div class="spinner-border text-light mb-2" role="status"></div>
+      <div class="small fw-semibold" id="loaderMessage">Memuat data...</div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- 0. STANDALONE PUBLIC VERIFICATION LANDING PAGE (QR/TOKEN)  -->
+    <!-- ========================================================== -->
+    <section id="verifyLandingPage" class="verify-landing-wrap d-none">
+      <div class="d-flex justify-content-between align-items-center w-100 mb-3" style="max-width: 680px;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="sidebar-brand-icon" style="width: 38px; height: 38px; border-radius: 12px;">
+            <i class="fas fa-certificate"></i>
+          </div>
+          <div>
+            <div class="fw-bold text-main lh-sm">Verifikasi Resmi SILabIPII</div>
+            <div class="text-muted" style="font-size: 0.72rem;">Prodi IPII — UIN Antasari Banjarmasin</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="closeVerifyLanding()">
+          <i class="fas fa-arrow-left me-1"></i> Portal Lab
+        </button>
+      </div>
+
+      <div class="verify-card-shell">
+        <div class="text-center mb-4">
+          <span class="badge rounded-pill pill-inuse px-3 py-2 mb-2">
+            <i class="fas fa-qrcode me-1"></i> Cek Keabsahan Digital Ber-HMAC
+          </span>
+          <h4 class="fw-bold text-main mb-1">Validasi E-Sertifikat &amp; Bukti Peminjaman</h4>
+          <p class="text-muted small mb-0">
+            Masukkan kode token E-Sertifikat (<code>SLB-...</code>) atau kode bukti peminjaman (<code>BP-...</code>) untuk mengecek keaslian dokumen.
+          </p>
+        </div>
+
+        <form id="formVerifyLanding" onsubmit="event.preventDefault(); runPublicVerify(document.getElementById('verifyTokenInput').value, 'verifyLandingResult'); return false;">
+          <div class="input-group input-group-lg mb-3">
+            <span class="input-group-text bg-transparent"><i class="fas fa-shield-check text-primary"></i></span>
+            <input type="text" id="verifyTokenInput" class="form-control" placeholder="Contoh: SLB-2026-XXXXXXXXXXXX atau BP-2026-XXXXXX" required />
+            <button type="submit" class="btn btn-uin px-4">
+              <i class="fas fa-search me-1"></i> Cek
+            </button>
+          </div>
+        </form>
+
+        <div id="verifyLandingResult" class="mt-3"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 1. LOGIN & PUBLIC SHOWCASE PORTAL          -->
+    <!-- ========================================== -->
+    <section id="loginPage" class="auth-page login-portal-section">
+      <div class="login-portal-window">
+        <!-- Left Showcase: Public Information (Preserved Existing UI + Tab Cek E-Sertifikat) -->
+        <div class="portal-showcase">
+          <div class="portal-brand-header">
+            <div class="portal-logo" id="publicLogoContainer">
+              <i class="fas fa-flask" id="publicIcon"></i>
+            </div>
+            <div class="flex-grow-1">
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <h2 class="portal-title fw-bold mb-0" id="publicJudul">Lab IPII UIN Antasari</h2>
+                <span class="badge rounded-pill pill-valid small"><i class="fas fa-certificate me-1"></i><span id="publicCertCount">0</span> E-Sertifikat Terbit</span>
+              </div>
+              <p class="portal-subtitle mb-0" id="publicDeskripsi">Sistem Informasi, Peminjaman &amp; E-Sertifikat Laboratorium Terpadu</p>
+            </div>
+          </div>
+
+          <!-- Public Tabs Nav -->
+          <ul class="nav nav-pills portal-pills mb-4" id="publicTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="tab-status-btn" data-bs-toggle="pill" data-bs-target="#tab-status" type="button" role="tab">
+                <i class="fas fa-laptop-code me-2"></i>Status Laboratorium
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-jadwal-btn" data-bs-toggle="pill" data-bs-target="#tab-jadwal" type="button" role="tab">
+                <i class="fas fa-calendar-alt me-2"></i>Jadwal Penggunaan
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-stok-btn" data-bs-toggle="pill" data-bs-target="#tab-stok" type="button" role="tab">
+                <i class="fas fa-boxes me-2"></i>Stok &amp; Pinjaman
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-dokumen-btn" data-bs-toggle="pill" data-bs-target="#tab-dokumen" type="button" role="tab">
+                <i class="fas fa-file-contract me-2"></i>SOP &amp; Modul
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-verifikasi-btn" data-bs-toggle="pill" data-bs-target="#tab-verifikasi" type="button" role="tab">
+                <i class="fas fa-qrcode me-2"></i>Cek E-Sertifikat
+              </button>
+            </li>
+          </ul>
+
+          <!-- Tab Panes -->
+          <div class="tab-content" id="publicTabsContent">
+            <!-- 1. STATUS LAB -->
+            <div class="tab-pane fade show active" id="tab-status" role="tabpanel">
+              <div class="row g-3" id="publicLabContainer">
+                <div class="col-12"><div class="silab-skeleton" style="height: 96px;"></div></div>
+              </div>
+            </div>
+
+            <!-- 2. JADWAL LAB -->
+            <div class="tab-pane fade" id="tab-jadwal" role="tabpanel">
+              <div class="portal-card">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                  <h6 class="fw-bold mb-0 text-main"><i class="fas fa-calendar-day me-2 text-primary"></i>Jadwal Pemakaian Ruang Lab</h6>
+                  <span class="badge bg-primary-subtle text-primary border">Jadwal Terkini</span>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Tanggal &amp; Jam</th>
+                        <th>Laboratorium</th>
+                        <th>Mata Kuliah / Pengampu</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="publicJadwalBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. STOK & PINJAMAN PUBLIK -->
+            <div class="tab-pane fade" id="tab-stok" role="tabpanel">
+              <div class="portal-card mb-3">
+                <h6 class="fw-bold mb-3 text-main"><i class="fas fa-boxes me-2 text-primary"></i>Ketersediaan Stok Alat &amp; Koleksi Laboratorium</h6>
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Kategori</th>
+                        <th>Total Stok</th>
+                        <th>Ketersediaan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="publicStokBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="portal-card">
+                <h6 class="fw-bold mb-3 text-main"><i class="fas fa-hand-holding-hand me-2 text-warning"></i>Sedang Dipinjam Civitas</h6>
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Peminjam</th>
+                        <th>Jumlah</th>
+                        <th>Tenggat Pengembalian</th>
+                      </tr>
+                    </thead>
+                    <tbody id="publicDipinjamBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. SOP & MODUL -->
+            <div class="tab-pane fade" id="tab-dokumen" role="tabpanel">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <div class="portal-card h-100">
+                    <h6 class="fw-bold text-primary mb-3"><i class="fas fa-file-pdf me-2"></i>SOP Laboratorium</h6>
+                    <ul class="doc-list-container" id="publicSopList"></ul>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="portal-card h-100">
+                    <h6 class="fw-bold text-primary mb-3"><i class="fas fa-book-open me-2"></i>Modul Praktikum</h6>
+                    <ul class="doc-list-container" id="publicModulList"></ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. CEK KEABSAHAN E-SERTIFIKAT & BUKTI QR (PUBLIK) -->
+            <div class="tab-pane fade" id="tab-verifikasi" role="tabpanel">
+              <div class="portal-card">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div>
+                    <h6 class="fw-bold mb-0 text-main"><i class="fas fa-certificate text-primary me-2"></i>Validasi E-Sertifikat &amp; Bukti Peminjaman</h6>
+                    <small class="text-muted">Cek keabsahan dokumen resmi Laboratorium Prodi IPII tanpa login.</small>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="openVerifyLanding('')">
+                    <i class="fas fa-expand me-1"></i> Buka Halaman Penuh
+                  </button>
+                </div>
+                <form onsubmit="event.preventDefault(); runPublicVerify(document.getElementById('portalVerifyInput').value, 'portalVerifyResult'); return false;">
+                  <div class="input-group mb-3">
+                    <input type="text" id="portalVerifyInput" class="form-control" placeholder="Masukkan kode token E-Sertifikat (SLB-...) atau Bukti (BP-...)" required />
+                    <button type="submit" class="btn btn-uin px-4"><i class="fas fa-check-double me-1"></i> Validasi</button>
+                  </div>
+                </form>
+                <div id="portalVerifyResult"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- WA Contact CTA Banner -->
+          <div class="portal-wa-banner mt-4">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+              <div>
+                <h6 class="fw-bold mb-1">Butuh Bantuan atau Informasi Lebih Lanjut?</h6>
+                <p class="text-muted small mb-0">Hubungi pengelola dan penanggung jawab laboratorium IPII via WhatsApp.</p>
+              </div>
+              <a href="javascript:void(0)" onclick="openWaAdmin()" class="btn btn-wa-cta" id="publicWaBtn">
+                <i class="fab fa-whatsapp me-2 fs-6"></i>Hubungi via WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Login Card (Google OAuth 2.0 Super Admin + Internal Login + Hidden Emergency Trigger) -->
+        <div class="portal-login-box">
+          <button type="button" class="btn-theme-login" onclick="toggleTheme()" title="Ganti Tema">
+            <i class="fas fa-moon" id="themeIconLogin"></i>
+          </button>
+
+          <div class="login-card-inner">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <div class="login-badge-3d">
+                <i class="fas fa-shield-halved"></i>
+              </div>
+              <!-- Pemicu tersembunyi jalur login darurat: klik 5x cepat atau Ctrl+Shift+Alt+L -->
+              <span class="version-secret-badge" id="secretVersionBadge" title="Versi Aplikasi">
+                v2.0.0
+              </span>
+            </div>
+
+            <h3 class="fw-bold text-main mb-1">Masuk Sistem</h3>
+            <p class="text-muted small mb-3">Super Admin (Kepala Lab) menggunakan Google OAuth 2.0; Dosen &amp; Mahasiswa menggunakan akun IPII.</p>
+
+            <!-- Google OAuth 2.0 Super Admin -->
+            <div id="googleOAuthWrap" class="mb-2">
+              <div id="googleBtnRender" class="d-flex justify-content-center mb-2"></div>
+              <button type="button" class="btn-google-oauth" id="btnGoogleFallback" onclick="triggerGoogleSignIn()">
+                <i class="fab fa-google text-danger"></i>
+                <span>Masuk dengan Google (Super Admin)</span>
+              </button>
+            </div>
+
+            <div class="login-divider">atau masuk sebagai Dosen / Mahasiswa</div>
+
+            <form id="loginForm" onsubmit="event.preventDefault(); handleLogin(event); return false;">
+              <div class="mb-3">
+                <label class="form-label-custom">Username / NIM / NIP</label>
+                <div class="clay-input-group">
+                  <span class="input-icon"><i class="fas fa-user"></i></span>
+                  <input type="text" class="clay-input" id="loginUsername" required placeholder="Masukkan username atau NIM" autocomplete="username" />
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label-custom">Password</label>
+                <div class="clay-input-group">
+                  <span class="input-icon"><i class="fas fa-lock"></i></span>
+                  <input type="password" class="clay-input" id="loginPassword" required placeholder="Masukkan password" autocomplete="current-password" />
+                  <button type="button" class="btn-toggle-eye" onclick="togglePassword()">
+                    <i class="fas fa-eye" id="eyeIconLogin"></i>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-clay-login" id="btnLogin">
+                <span>Masuk Sekarang</span>
+                <i class="fas fa-arrow-right ms-2"></i>
+              </button>
+            </form>
+
+            <div class="login-help-card mt-3">
+              <div class="d-flex align-items-start gap-2">
+                <i class="fas fa-info-circle text-primary mt-1"></i>
+                <div class="small text-muted">
+                  <b>Sivitas Akademika IPII</b><br />
+                  Login diperlukan untuk peminjaman ruang lab/alat/koleksi, pengunduhan E-Sertifikat pribadi, dan pengelolaan inventaris.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 2. BACK OFFICE APP SHELL (AUTHENTICATED)   -->
+    <!-- ========================================== -->
+    <section id="mainApp" class="app-shell d-none">
+      <div class="app-window">
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
+
+        <!-- LEFT SIDEBAR (Existing Menu + E-Sertifikat + Notifikasi/Reminder) -->
+        <aside class="sidebar" id="sidebar">
+          <a href="javascript:void(0)" class="sidebar-brand" onclick="showPage('dashboard')">
+            <div class="sidebar-brand-icon" id="sidebarBrandIconContainer">
+              <i class="fas fa-book-open"></i>
+            </div>
+            <div>
+              <div class="sidebar-brand-title" id="sidebarBrandText">SILABIPII</div>
+              <div class="sidebar-brand-sub">UIN ANTASARI · v2.0.0</div>
+            </div>
+          </a>
+
+          <div class="sidebar-nav" id="sidebarNavList">
+            <div class="sidebar-group-title">Menu Utama</div>
+            <a href="javascript:void(0)" class="nav-item-custom active" data-page="dashboard" onclick="showPage('dashboard', this)">
+              <i class="fas fa-house"></i> Beranda
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="jadwal" onclick="showPage('jadwal', this)">
+              <i class="fas fa-calendar-days"></i> Jadwal Lab
+            </a>
+
+            <div class="sidebar-group-title">E-Sertifikat &amp; Validasi</div>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="esertifikat" onclick="showPage('esertifikat', this)">
+              <i class="fas fa-award"></i> <span id="navCertLabel">E-Sertifikat</span>
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" onclick="openVerifyLanding('')">
+              <i class="fas fa-qrcode"></i> Cek Keabsahan QR
+            </a>
+
+            <div class="sidebar-group-title">Fasilitas &amp; Stok</div>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="datalab" onclick="showPage('datalab', this)">
+              <i class="fas fa-door-open"></i> Ruang Laboratorium
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="inventaris" onclick="showPage('inventaris', this)">
+              <i class="fas fa-boxes-stacked"></i> Inventaris Alat &amp; Koleksi
+            </a>
+
+            <div class="sidebar-group-title">Peminjaman</div>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="pinjamlab" onclick="showPage('pinjamlab', this)">
+              <i class="fas fa-building-circle-check"></i> Pinjam Ruang Lab
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="pinjamalat" onclick="showPage('pinjamalat', this)">
+              <i class="fas fa-tools"></i> Pinjam Alat
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="pinjamkoleksi" onclick="showPage('pinjamkoleksi', this)">
+              <i class="fas fa-book-reader"></i> Pinjam Koleksi
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom admin-only d-none" data-page="approval" onclick="showPage('approval', this)">
+              <i class="fas fa-circle-check"></i> Persetujuan
+              <span class="badge bg-danger ms-auto rounded-pill" id="badgePending">0</span>
+            </a>
+
+            <div class="sidebar-group-title">Akademik &amp; Analitik</div>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="modul" onclick="showPage('modul', this)">
+              <i class="fas fa-book-bookmark"></i> Modul Praktikum
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="sop" onclick="showPage('sop', this)">
+              <i class="fas fa-file-contract"></i> SOP Laboratorium
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="kegiatan" onclick="showPage('kegiatan', this)">
+              <i class="fas fa-clipboard-list"></i> Kegiatan Praktikum
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom admin-only d-none" data-page="laporan" onclick="showPage('laporan', this)">
+              <i class="fas fa-chart-pie"></i> Analitik &amp; Laporan
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom admin-only d-none" data-page="notif" onclick="showPage('notif', this)">
+              <i class="fas fa-bell-concierge"></i> Pengingat &amp; Notif
+              <span class="badge bg-warning text-dark ms-auto rounded-pill" id="badgeReminder">0</span>
+            </a>
+
+            <div class="sidebar-group-title admin-only d-none">Pengaturan</div>
+            <a href="javascript:void(0)" class="nav-item-custom admin-only d-none" data-page="users" onclick="showPage('users', this)">
+              <i class="fas fa-users-gear"></i> Manajemen Akun
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom admin-only d-none" data-page="pengaturan" onclick="showPage('pengaturan', this)">
+              <i class="fas fa-sliders"></i> Pengaturan &amp; Keamanan
+            </a>
+          </div>
+
+          <div class="sidebar-promo-card">
+            <div class="small fw-bold mb-1" id="sidebarUserName">Pengguna</div>
+            <div class="text-muted small mb-2" id="sidebarUserRole">Role</div>
+            <p class="mb-2">Butuh bantuan reservasi atau verifikasi sertifikat?</p>
+            <a href="javascript:void(0)" onclick="openWaAdmin()" class="btn-promo" id="sidebarWaBtn">
+              Kontak WA <i class="fas fa-arrow-right ms-1"></i>
+            </a>
+          </div>
+        </aside>
+
+        <!-- MAIN WRAPPER -->
+        <div class="main-wrapper">
+          <header class="topbar">
+            <div class="topbar-left">
+              <button type="button" class="btn btn-topbar-icon d-lg-none" onclick="toggleSidebar()" title="Menu">
+                <i class="fas fa-bars"></i>
+              </button>
+              <div class="topbar-search">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="text" id="globalSearchInput" placeholder="Cari fasilitas, jadwal, menu..." onkeyup="handleGlobalSearch(this.value)" />
+              </div>
+            </div>
+
+            <div class="topbar-right">
+              <button type="button" class="btn-topbar-icon" onclick="forceRefreshCurrentPage()" title="Segarkan Data Terbaru">
+                <i class="fas fa-rotate"></i>
+              </button>
+
+              <div class="badge-live d-none d-md-inline-flex" id="turboLatencyBadge" title="Status Turbo Cache & API GAS">
+                <span class="badge-live-dot"></span> <span id="turboLatencyText">Turbo Ready</span>
+              </div>
+
+              <button type="button" class="btn-topbar-icon" onclick="toggleTheme()" title="Ganti Mode Gelap/Terang">
+                <i class="fas fa-moon" id="themeIcon"></i>
+              </button>
+
+              <button type="button" class="btn-topbar-icon" onclick="showNotifications()" title="Notifikasi Sistem">
+                <i class="fas fa-bell"></i>
+                <span class="dot-notification d-none" id="notifDot"></span>
+              </button>
+
+              <div class="dropdown">
+                <div class="topbar-user" id="userDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                  <div class="topbar-avatar" id="topbarAvatarInitial">U</div>
+                  <div class="topbar-user-name d-none d-sm-block" id="topbarUserName">Pengguna</div>
+                  <i class="fas fa-chevron-down text-muted" style="font-size: 0.7rem;"></i>
+                </div>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 p-2" style="border-radius: 14px; min-width: 210px;">
+                  <li class="px-3 py-2 border-bottom">
+                    <div class="fw-bold" id="dropdownUserFullname">Pengguna</div>
+                    <small class="text-muted" id="dropdownUserRole">Sivitas Akademika</small>
+                  </li>
+                  <li>
+                    <a class="dropdown-item py-2 mt-1" href="javascript:void(0)" onclick="showPage('esertifikat')">
+                      <i class="fas fa-award text-primary me-2"></i> E-Sertifikat
+                    </a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item py-2 text-danger" href="javascript:void(0)" onclick="logout()">
+                      <i class="fas fa-sign-out-alt me-2"></i> Keluar Aplikasi
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </header>
+
+          <!-- CONTENT BODY -->
+          <main class="content-body" id="mainContentArea">
+            <!-- PAGE: DASHBOARD (Preserved Existing Hero + 3D SVG Art + KPI + Quick Cards + Side Widgets) -->
+            <div id="page-dashboard" class="app-page">
+              <div class="hero-banner">
+                <div class="hero-left-art">
+                  <svg viewBox="0 0 160 140" width="100%" height="100%">
+                    <defs>
+                      <linearGradient id="bkGradTeal" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#2DD4BF" /><stop offset="100%" stop-color="#0F766E" /></linearGradient>
+                      <linearGradient id="bkGradPurple" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C084FC" /><stop offset="100%" stop-color="#7E22CE" /></linearGradient>
+                      <linearGradient id="bkGradOrange" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FB923C" /><stop offset="100%" stop-color="#C2410C" /></linearGradient>
+                      <filter id="clayShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.25" /></filter>
+                    </defs>
+                    <ellipse cx="80" cy="126" rx="60" ry="10" fill="#000000" opacity="0.2" />
+                    <g filter="url(#clayShadow)"><rect x="25" y="98" width="110" height="20" rx="6" fill="url(#bkGradOrange)" /><rect x="35" y="103" width="95" height="12" rx="2" fill="#FFFBEB" /><rect x="25" y="98" width="18" height="20" rx="5" fill="#EA580C" /></g>
+                    <g filter="url(#clayShadow)"><rect x="20" y="74" width="118" height="20" rx="6" fill="url(#bkGradPurple)" /><rect x="30" y="79" width="102" height="12" rx="2" fill="#FAF5FF" /><rect x="20" y="74" width="18" height="20" rx="5" fill="#6B21A8" /></g>
+                    <g filter="url(#clayShadow)"><rect x="30" y="50" width="102" height="20" rx="6" fill="url(#bkGradTeal)" /><rect x="40" y="55" width="88" height="12" rx="2" fill="#F0FDFA" /><rect x="30" y="50" width="16" height="20" rx="5" fill="#115E59" /></g>
+                    <g filter="url(#clayShadow)"><circle cx="62" cy="38" r="14" fill="none" stroke="#FBBF24" stroke-width="4.5" /><circle cx="98" cy="38" r="14" fill="none" stroke="#FBBF24" stroke-width="4.5" /><path d="M 76 36 Q 80 32 84 36" fill="none" stroke="#FBBF24" stroke-width="4.5" stroke-linecap="round" /></g>
+                  </svg>
+                </div>
+
+                <div class="hero-center-content">
+                  <h2>Halo, <span id="dashName">Sivitas Akademika IPII</span></h2>
+                  <p id="heroSubText">Selamat datang di Sistem Informasi, Peminjaman &amp; E-Sertifikat Laboratorium Prodi IPII UIN Antasari.</p>
+                  <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('jadwal')"><i class="fas fa-calendar-alt"></i> Lihat Kalender Lab</a>
+                    <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('esertifikat')"><i class="fas fa-award"></i> Modul E-Sertifikat</a>
+                    <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('pinjamlab')"><i class="fas fa-calendar-plus"></i> Ajukan Peminjaman</a>
+                  </div>
+                </div>
+
+                <div class="hero-right-art">
+                  <svg viewBox="0 0 160 140" width="100%" height="100%">
+                    <defs>
+                      <linearGradient id="woodGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F59E0B" /><stop offset="100%" stop-color="#B45309" /></linearGradient>
+                      <linearGradient id="shBook1" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#60A5FA" /><stop offset="100%" stop-color="#1D4ED8" /></linearGradient>
+                      <linearGradient id="shBook2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#F472B6" /><stop offset="100%" stop-color="#BE185D" /></linearGradient>
+                    </defs>
+                    <ellipse cx="80" cy="128" rx="65" ry="8" fill="#000" opacity="0.25" />
+                    <rect x="30" y="44" width="20" height="58" rx="5" fill="url(#shBook1)" />
+                    <g transform="rotate(8 55 102)"><rect x="52" y="48" width="18" height="54" rx="4" fill="url(#shBook2)" /></g>
+                    <rect x="76" y="76" width="38" height="12" rx="3" fill="#A78BFA" />
+                    <rect x="78" y="89" width="36" height="13" rx="3" fill="#34D399" />
+                    <rect x="116" y="38" width="15" height="64" rx="4" fill="#FBBF24" />
+                    <rect x="14" y="102" width="134" height="14" rx="5" fill="url(#woodGrad)" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- SUMMARY STATS ROW -->
+              <div class="row g-3 mb-4">
+                <div class="col-md-3 col-6">
+                  <div class="stat-card" onclick="showPage('datalab')" style="cursor:pointer;">
+                    <div class="stat-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;"><i class="fas fa-door-open"></i></div>
+                    <div class="text-muted small fw-bold">Total Ruang Lab</div>
+                    <h3 class="mb-0 fw-bold" id="statLab">0</h3>
+                  </div>
+                </div>
+                <div class="col-md-3 col-6">
+                  <div class="stat-card" onclick="showPage('inventaris')" style="cursor:pointer;">
+                    <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;"><i class="fas fa-boxes-stacked"></i></div>
+                    <div class="text-muted small fw-bold">Alat &amp; Koleksi</div>
+                    <h3 class="mb-0 fw-bold" id="statAlat">0</h3>
+                  </div>
+                </div>
+                <div class="col-md-3 col-6">
+                  <div class="stat-card" onclick="showPage('approval')" style="cursor:pointer;">
+                    <div class="stat-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;"><i class="fas fa-clock-rotate-left"></i></div>
+                    <div class="text-muted small fw-bold">Menunggu Verifikasi</div>
+                    <h3 class="mb-0 fw-bold" id="statPending">0</h3>
+                  </div>
+                </div>
+                <div class="col-md-3 col-6">
+                  <div class="stat-card" onclick="showPage('esertifikat')" style="cursor:pointer;">
+                    <div class="stat-icon" style="background: rgba(108, 92, 231, 0.16); color: #6c5ce7;"><i class="fas fa-award"></i></div>
+                    <div class="text-muted small fw-bold">E-Sertifikat Terbit</div>
+                    <h3 class="mb-0 fw-bold" id="statCert">0</h3>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DASHBOARD MAIN LAYOUT -->
+              <div class="dashboard-layout">
+                <div class="dashboard-main-col">
+                  <div class="section-header">
+                    <h4 class="section-title">Ruang Laboratorium</h4>
+                    <a href="javascript:void(0)" class="section-view-all" onclick="showPage('datalab')">LIHAT SEMUA</a>
+                  </div>
+                  <div class="cards-grid-4" id="dashPopularLabs"></div>
+
+                  <div class="section-header">
+                    <h4 class="section-title">Layanan Cepat</h4>
+                    <a href="javascript:void(0)" class="section-view-all" onclick="showPage('pinjamlab')">MENU PEMINJAMAN</a>
+                  </div>
+                  <div class="cards-grid-4">
+                    <div class="clay-card" onclick="showPage('esertifikat')">
+                      <div class="clay-thumb clay-thumb-indigo"><i class="fas fa-award fa-2x text-primary"></i></div>
+                      <div class="clay-body"><div class="clay-title">E-Sertifikat Lab</div><div class="clay-sub">Generate, unduh &amp; validasi QR</div></div>
+                    </div>
+                    <div class="clay-card" onclick="showPage('pinjamlab')">
+                      <div class="clay-thumb clay-thumb-cyan"><i class="fas fa-building-circle-check fa-2x text-info"></i></div>
+                      <div class="clay-body"><div class="clay-title">Pinjam Ruang Lab</div><div class="clay-sub">Cek jadwal &amp; reservasi ruangan</div></div>
+                    </div>
+                    <div class="clay-card" onclick="showPage('pinjamalat')">
+                      <div class="clay-thumb clay-thumb-green"><i class="fas fa-tools fa-2x text-success"></i></div>
+                      <div class="clay-body"><div class="clay-title">Pinjam Alat Lab</div><div class="clay-sub">Ajukan pinjam alat praktikum</div></div>
+                    </div>
+                    <div class="clay-card" onclick="showPage('pinjamkoleksi')">
+                      <div class="clay-thumb clay-thumb-yellow"><i class="fas fa-book-reader fa-2x text-warning"></i></div>
+                      <div class="clay-body"><div class="clay-title">Pinjam Koleksi</div><div class="clay-sub">Buku rujukan &amp; literatur lab</div></div>
+                    </div>
+                  </div>
+
+                  <div class="row g-3 mb-4" id="rowMyLoans">
+                    <div class="col-md-6">
+                      <div class="card h-100 p-3">
+                        <h6 class="fw-bold mb-3"><i class="fas fa-building text-primary me-2"></i>Reservasi Ruang Lab Aktif</h6>
+                        <div class="table-responsive">
+                          <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light"><tr><th>Lab</th><th>Tanggal</th><th>Status</th></tr></thead>
+                            <tbody id="dashMyLab"></tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="card h-100 p-3">
+                        <h6 class="fw-bold mb-3"><i class="fas fa-tools text-success me-2"></i>Pinjaman Alat/Koleksi Aktif</h6>
+                        <div class="table-responsive">
+                          <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light"><tr><th>Item</th><th>Pinjam</th><th>Tenggat</th></tr></thead>
+                            <tbody id="dashMyAlat"></tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dashboard-side-col">
+                  <div class="widget-box">
+                    <div class="widget-head">
+                      <h5 class="widget-title">Status &amp; Aktivitas Lab</h5>
+                      <a href="javascript:void(0)" class="section-view-all" onclick="showPage('jadwal')">JADWAL</a>
+                    </div>
+                    <div class="widget-sub">Ketersediaan &amp; jumlah jadwal per ruang lab.</div>
+                    <div id="dashOccupancyList"></div>
+                  </div>
+                  <div class="widget-box">
+                    <div class="widget-head">
+                      <h5 class="widget-title">Alat &amp; Koleksi Tersedia</h5>
+                      <a href="javascript:void(0)" class="section-view-all" onclick="showPage('inventaris')">LIHAT SEMUA</a>
+                    </div>
+                    <div class="widget-sub">Pinjam cepat dari data Inventaris Spreadsheet.</div>
+                    <div id="dashBestItemsList"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE: E-SERTIFIKAT (STUDIO ADMIN + E-SERTIFIKAT SAYA UNTUK DOSEN/MAHASISWA) -->
+            <div id="page-esertifikat" class="app-page d-none">
+              <!-- Admin Studio View -->
+              <div id="certAdminStudio" class="admin-only d-none">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div>
+                    <h4 class="fw-bold mb-0"><i class="fas fa-award text-primary me-2"></i>Studio E-Sertifikat Kegiatan</h4>
+                    <small class="text-muted">Kustomisasi per kegiatan, integrasi Google Slides/Docs (Doc Engine), unggah aset gambar &amp; generate batch ber-QR.</small>
+                  </div>
+                  <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="copyVerifyPortalLink()">
+                      <i class="fas fa-link me-1"></i> Salin Tautan Landing Verifikasi
+                    </button>
+                    <button type="button" class="btn btn-uin btn-sm" onclick="openModalCertEvent()">
+                      <i class="fas fa-plus me-1"></i> Buat Kegiatan E-Sertifikat
+                    </button>
+                  </div>
+                </div>
+
+                <div class="card p-3 mb-3">
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                      <input type="text" id="searchCertEvent" class="form-control" placeholder="Cari nama atau tema kegiatan..." onkeyup="renderCertEventsTable()" />
+                    </div>
+                    <div class="col-md-3">
+                      <select id="filterCertStatus" class="form-select" onchange="renderCertEventsTable()">
+                        <option value="">Semua Status</option>
+                        <option value="Aktif">Aktif</option>
+                        <option value="Draft">Draft</option>
+                        <option value="Arsip">Arsip</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3 text-md-end">
+                      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill w-100" onclick="loadCertEvents(true)">
+                        <i class="fas fa-sync-alt me-1"></i> Segarkan Daftar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card p-3">
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Kegiatan &amp; Tema</th>
+                          <th>Tanggal</th>
+                          <th>Template</th>
+                          <th>Aset</th>
+                          <th>Progres Terbit</th>
+                          <th>Status</th>
+                          <th>Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody id="tblCertEvents"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Member View: E-Sertifikat Saya (Dosen & Mahasiswa) -->
+              <div id="certMemberVault">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div>
+                    <h4 class="fw-bold mb-0"><i class="fas fa-award text-primary me-2"></i>E-Sertifikat Saya</h4>
+                    <small class="text-muted">Daftar e-sertifikat resmi kegiatan Laboratorium Prodi IPII yang telah diterbitkan atas nama Anda.</small>
+                  </div>
+                  <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="openVerifyLanding('')">
+                    <i class="fas fa-qrcode me-1"></i> Verifikasi Token Lain
+                  </button>
+                </div>
+                <div class="row g-3" id="gridMyCertificates"></div>
+              </div>
+            </div>
+
+            <!-- PAGE: JADWAL KALENDER -->
+            <div id="page-jadwal" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Kalender &amp; Jadwal Penggunaan Lab</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="showPage('pinjamlab'); openModalPinjamLab();">
+                  <i class="fas fa-plus me-1"></i> Ajukan Jadwal Baru
+                </button>
+              </div>
+              <div class="card p-3 p-md-4"><div id="calendar"></div></div>
+            </div>
+
+            <!-- PAGE: DATA LAB -->
+            <div id="page-datalab" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Data Ruang Laboratorium</h4>
+                <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalLab()"><i class="fas fa-plus me-1"></i> Tambah Lab</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Lab</th><th>Lokasi</th><th>Kapasitas</th><th>PIC</th><th>Status</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblDataLab"></tbody></table></div></div>
+            </div>
+
+            <!-- PAGE: INVENTARIS ALAT & KOLEKSI -->
+            <div id="page-inventaris" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Inventaris Laboratorium</h4>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalAlat()"><i class="fas fa-plus me-1"></i> Tambah Alat</button>
+                  <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalKoleksi()"><i class="fas fa-plus me-1"></i> Tambah Koleksi</button>
+                </div>
+              </div>
+              <ul class="nav nav-pills mb-3 gap-2" role="tablist">
+                <li class="nav-item"><button class="nav-link active rounded-pill px-4" data-bs-toggle="pill" data-bs-target="#tab-inv-alat" type="button">Inventaris Alat</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-4" data-bs-toggle="pill" data-bs-target="#tab-inv-koleksi" type="button">Inventaris Koleksi</button></li>
+              </ul>
+              <div class="tab-content">
+                <div class="tab-pane fade show active" id="tab-inv-alat">
+                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchAlat" class="form-control" placeholder="Cari nama atau kode alat..." onkeyup="filterInventarisTable()" /><select id="filterKondisi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterInventarisTable()"><option value="">Semua Kondisi</option><option value="Baik">Baik</option><option value="Rusak Ringan">Rusak Ringan</option><option value="Rusak Berat">Rusak Berat</option></select></div></div>
+                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Kode</th><th>Nama Alat</th><th>Kategori</th><th>Stok</th><th>Kondisi</th><th>Lokasi</th><th>Aksi</th></tr></thead><tbody id="tblInventaris"></tbody></table></div></div>
+                </div>
+                <div class="tab-pane fade" id="tab-inv-koleksi">
+                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchKoleksi" class="form-control" placeholder="Cari judul atau kode koleksi..." onkeyup="filterKoleksiTable()" /><select id="filterKatKoleksi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterKoleksiTable()"><option value="">Semua Kategori</option><option value="Buku">Buku</option><option value="Skripsi">Skripsi</option><option value="Laporan">Laporan</option><option value="Jurnal">Jurnal</option></select></div></div>
+                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Kode</th><th>Judul</th><th>Kategori</th><th>Pengarang</th><th>Tahun</th><th>Stok</th><th>Lokasi</th><th>Aksi</th></tr></thead><tbody id="tblInventarisKoleksi"></tbody></table></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE: PEMINJAMAN LAB / ALAT / KOLEKSI (DENGAN CETAK STRUK BUKTI QR) -->
+            <div id="page-pinjamlab" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Pengajuan Peminjaman Ruang Lab</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamLab()"><i class="fas fa-plus me-1"></i> Ajukan Jadwal</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tgl &amp; Waktu</th><th>Lab</th><th>Mata Kuliah / Acara</th><th>Peminjam</th><th>Kode Bukti</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamLab"></tbody></table></div></div>
+            </div>
+
+            <div id="page-pinjamalat" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Peminjaman Alat Inventaris</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamAlat()"><i class="fas fa-plus me-1"></i> Pinjam Alat</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Alat</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamAlat"></tbody></table></div></div>
+            </div>
+
+            <div id="page-pinjamkoleksi" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Peminjaman Bahan Koleksi</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamKoleksi()"><i class="fas fa-plus me-1"></i> Pinjam Koleksi</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul Koleksi</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamKoleksi"></tbody></table></div></div>
+            </div>
+
+            <!-- PAGE: APPROVAL -->
+            <div id="page-approval" class="app-page d-none admin-only">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <h4 class="fw-bold mb-0">Persetujuan &amp; Verifikasi Peminjaman</h4>
+                  <small class="text-muted">Menyetujui/menolak otomatis mengirim email bukti peminjaman ber-QR lewat antrean non-blocking.</small>
+                </div>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tipe</th><th>Item / Fasilitas</th><th>Peminjam</th><th>Periode</th><th>Detail</th><th>Aksi Verifikasi</th></tr></thead><tbody id="tblApproval"></tbody></table></div></div>
+            </div>
+
+            <!-- PAGE: KEGIATAN, SOP, MODUL -->
+            <div id="page-kegiatan" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Laporan Kegiatan Praktikum</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="openModalKegiatan()"><i class="fas fa-plus me-1"></i> Input Kegiatan</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tanggal</th><th>Mata Kuliah</th><th>Dosen / Asisten</th><th>Topik Praktikum</th><th>Dokumentasi</th><th>Aksi</th></tr></thead><tbody id="tblKegiatan"></tbody></table></div></div>
+            </div>
+
+            <div id="page-sop" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Standar Operasional Prosedur (SOP)</h4>
+                <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalSOP()"><i class="fas fa-plus me-1"></i> Tambah SOP</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul SOP</th><th>Kategori</th><th>Deskripsi</th><th>File</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblSOP"></tbody></table></div></div>
+            </div>
+
+            <div id="page-modul" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Modul Praktikum Mahasiswa</h4>
+                <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalModul()"><i class="fas fa-plus me-1"></i> Tambah Modul</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Modul</th><th>Mata Kuliah</th><th>Semester</th><th>Unduh</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblModul"></tbody></table></div></div>
+            </div>
+
+            <!-- PAGE: ANALITIK & LAPORAN PERIODIK (CHART.JS + FILTER MINGGU/BULAN/TAHUN + EXCEL/CSV/PDF) -->
+            <div id="page-laporan" class="app-page d-none admin-only">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <h4 class="fw-bold mb-0"><i class="fas fa-chart-line text-primary me-2"></i>Analitik &amp; Laporan Periodik</h4>
+                  <small class="text-muted">Tren penggunaan lab, jumlah e-sertifikat terbit, serta unduh laporan Excel, CSV, dan PDF.</small>
+                </div>
+              </div>
+
+              <!-- Filter Bar -->
+              <div class="card p-3 mb-4">
+                <div class="row g-3 align-items-end">
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-muted">Periode Cepat</label>
+                    <select id="filterType" class="form-select" onchange="toggleCustomDate(); loadAnalyticsReport();">
+                      <option value="minggu">Minggu Ini (7 Hari)</option>
+                      <option value="bulan" selected>Bulan Ini</option>
+                      <option value="tahun">Tahun Ini</option>
+                      <option value="semua">Semua Waktu</option>
+                      <option value="custom">Rentang Custom</option>
+                    </select>
+                  </div>
+                  <div class="col-md-3 custom-date-group d-none">
+                    <label class="form-label small text-muted">Mulai Tanggal</label>
+                    <input type="date" id="filterStartDate" class="form-control" onchange="loadAnalyticsReport()" />
+                  </div>
+                  <div class="col-md-3 custom-date-group d-none">
+                    <label class="form-label small text-muted">Sampai Tanggal</label>
+                    <input type="date" id="filterEndDate" class="form-control" onchange="loadAnalyticsReport()" />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold text-muted">Dataset Tabel &amp; Ekspor</label>
+                    <select id="reportDatasetSelect" class="form-select" onchange="renderReportPreviewTable()">
+                      <option value="PeminjamanLab">Peminjaman Ruang Lab</option>
+                      <option value="PeminjamanAlat">Peminjaman Alat Lab</option>
+                      <option value="PeminjamanKoleksi">Peminjaman Koleksi</option>
+                      <option value="PesertaSertifikat">Penerbitan E-Sertifikat</option>
+                      <option value="KegiatanLab">Kegiatan Praktikum</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6 d-flex flex-wrap gap-2">
+                    <input type="text" id="reportSearchInput" class="form-control flex-grow-1" style="min-width:180px;" placeholder="Filter kata kunci di tabel..." onkeyup="renderReportPreviewTable()" />
+                    <button type="button" class="btn btn-success btn-sm rounded-pill px-3" onclick="exportAnalyticsData('xlsx')"><i class="fas fa-file-excel me-1"></i> Excel</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="exportAnalyticsData('csv')"><i class="fas fa-file-csv me-1"></i> CSV</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="exportAnalyticsData('pdf')"><i class="fas fa-file-pdf me-1"></i> PDF</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Grafik Analitik -->
+              <div class="row g-3 mb-4">
+                <div class="col-lg-7">
+                  <div class="card p-3 h-100">
+                    <h6 class="fw-bold mb-3"><i class="fas fa-wave-square text-primary me-2"></i>Tren Penggunaan Lab &amp; E-Sertifikat</h6>
+                    <div style="position: relative; height: 260px;"><canvas id="chartUsageTrend"></canvas></div>
+                  </div>
+                </div>
+                <div class="col-lg-5">
+                  <div class="card p-3 h-100">
+                    <h6 class="fw-bold mb-3"><i class="fas fa-award text-primary me-2"></i>E-Sertifikat Terbit per Kegiatan</h6>
+                    <div style="position: relative; height: 260px;"><canvas id="chartCertByEvent"></canvas></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Pratinjau Tabel Data Terfilter -->
+              <div class="card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h6 class="fw-bold mb-0">Pratinjau Data Laporan (<span id="reportRowCount">0</span> baris)</h6>
+                  <small class="text-muted" id="reportRangeLabel">-</small>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light" id="reportTableHead"></thead>
+                    <tbody id="reportTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE: PENGINGAT PENGEMBALIAN H-3/H-0, NOTIFIKASI EMAIL & CRM (ADMIN) -->
+            <div id="page-notif" class="app-page d-none admin-only">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <h4 class="fw-bold mb-0"><i class="fas fa-bell-concierge text-primary me-2"></i>Pengingat Pengembalian, Notifikasi Email &amp; CRM</h4>
+                  <small class="text-muted">Reminder jatuh tempo H-3 / H-0 / Terlambat terkonsolidasi &amp; antrean notifikasi non-blocking.</small>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                  <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="drainNotifQueueUI()">
+                    <i class="fas fa-paper-plane me-1"></i> Proses Antrean Sekarang
+                  </button>
+                  <button type="button" class="btn btn-uin btn-sm" onclick="runReminderNowUI()">
+                    <i class="fas fa-bell me-1"></i> Kirim Pengingat H-3 / H-0
+                  </button>
+                </div>
+              </div>
+
+              <ul class="nav nav-pills mb-3 gap-2" role="tablist">
+                <li class="nav-item"><button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-rem-kandidat" type="button">Jatuh Tempo &amp; Reminder</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-notif-queue" type="button">Antrean Email/WA</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-crm-kontak" type="button">CRM Kontak Sivitas</button></li>
+              </ul>
+
+              <div class="tab-content">
+                <div class="tab-pane fade show active" id="tab-rem-kandidat">
+                  <div class="card p-3 mb-3">
+                    <div class="table-responsive">
+                      <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Kategori</th><th>Peminjam &amp; Kontak</th><th>Item / Ruang</th><th>Tenggat</th><th>Status Reminder</th></tr></thead>
+                        <tbody id="tblReminderKandidat"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane fade" id="tab-notif-queue">
+                  <div class="card p-3">
+                    <div class="table-responsive">
+                      <table class="table table-hover table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Waktu</th><th>Kanal</th><th>Penerima</th><th>Event &amp; Subjek</th><th>Status</th><th>Respon</th></tr></thead>
+                        <tbody id="tblNotifQueue"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane fade" id="tab-crm-kontak">
+                  <div class="card p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                      <h6 class="fw-bold mb-0">Direktori Kontak Dosen, Mahasiswa &amp; Peserta</h6>
+                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="syncCrmUI()"><i class="fas fa-sync me-1"></i> Sinkronkan Kontak</button>
+                    </div>
+                    <div class="table-responsive">
+                      <table class="table table-hover table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Nama</th><th>Email</th><th>No. WA</th><th>Segmen</th><th>Sumber</th></tr></thead>
+                        <tbody id="tblCrmKontak"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAGE: USERS -->
+            <div id="page-users" class="app-page d-none admin-only">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0">Manajemen Pengguna (Super Admin, Dosen, Mahasiswa)</h4>
+                <button type="button" class="btn btn-uin btn-sm" onclick="openModalUser()"><i class="fas fa-user-plus me-1"></i> Tambah User</button>
+              </div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Username</th><th>Nama Lengkap</th><th>Email &amp; WA</th><th>Role</th><th>Aksi</th></tr></thead><tbody id="tblUsers"></tbody></table></div></div>
+            </div>
+
+            <!-- PAGE: PENGATURAN, KEAMANAN OAUTH, STRUK, MIGRASI & AUDIT LOG -->
+            <div id="page-pengaturan" class="app-page d-none admin-only">
+              <h4 class="fw-bold mb-3">Pengaturan Web, Keamanan OAuth 2.0 &amp; Sistem</h4>
+
+              <ul class="nav nav-pills mb-3 gap-2" role="tablist">
+                <li class="nav-item"><button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-umum" type="button">Info Web</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-keamanan" type="button">OAuth 2.0 &amp; Darurat</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-struk" type="button">Template Struk QR</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-migrasi" type="button">Migrasi v1→v2</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-audit" type="button" onclick="loadAuditLogUI()">Audit Log</button></li>
+              </ul>
+
+              <div class="tab-content">
+                <!-- Tab 1: Info Web -->
+                <div class="tab-pane fade show active" id="tab-set-umum">
+                  <div class="row g-4">
+                    <div class="col-lg-7">
+                      <div class="card p-4">
+                        <form id="formPengaturan" onsubmit="event.preventDefault(); savePengaturan(event); return false;">
+                          <div class="mb-3"><label class="form-label fw-semibold">Nama / Judul Sistem</label><input type="text" class="form-control" id="settingJudul" required /></div>
+                          <div class="mb-3"><label class="form-label fw-semibold">Deskripsi Singkat</label><textarea class="form-control" id="settingDeskripsi" rows="2" required></textarea></div>
+                          <div class="row">
+                            <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Nomor WhatsApp Admin (62...)</label><input type="text" class="form-control" id="settingWa" required /></div>
+                            <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Email Admin Lab</label><input type="email" class="form-control" id="settingEmailAdmin" placeholder="lab.ipii@uin-antasari.ac.id" /></div>
+                          </div>
+                          <div class="mb-3"><label class="form-label fw-semibold">URL Publik Aplikasi (untuk Tautan QR Verifikasi)</label><input type="url" class="form-control" id="settingAppUrl" placeholder="https://silabipii.vercel.app" /></div>
+                          <div class="row">
+                            <div class="col-md-5 mb-3"><label class="form-label fw-semibold">Tipe Logo</label><select class="form-select" id="settingLogoType"><option value="icon">Ikon (FontAwesome)</option><option value="image">Gambar (URL)</option></select></div>
+                            <div class="col-md-7 mb-3"><label class="form-label fw-semibold">Class Ikon / URL Gambar</label><input type="text" class="form-control" id="settingLogoValue" required /></div>
+                          </div>
+                          <button type="submit" class="btn btn-uin"><i class="fas fa-save me-2"></i> Simpan Pengaturan</button>
+                        </form>
+                      </div>
+                    </div>
+                    <div class="col-lg-5">
+                      <div class="card p-4">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-database text-primary me-2"></i>Sinkronisasi Skema &amp; Cache</h6>
+                        <p class="text-muted small mb-3">Memastikan ke-21 tabel Google Sheets lengkap dan membersihkan cache server setelah edit manual di Sheets.</p>
+                        <button type="button" class="btn btn-outline-primary rounded-pill mb-2" onclick="runSyncDbUI()"><i class="fas fa-sync-alt me-2"></i>Sinkronkan Skema &amp; Bersihkan Cache</button>
+                        <button type="button" class="btn btn-outline-secondary rounded-pill" onclick="openApiConfigModal()"><i class="fas fa-link me-2"></i>Ubah URL API Server (Lokal)</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 2: Keamanan OAuth 2.0 & Jalur Darurat (Script Properties) -->
+                <div class="tab-pane fade" id="tab-set-keamanan">
+                  <div class="card p-4">
+                    <h6 class="fw-bold mb-3"><i class="fas fa-shield-halved text-primary me-2"></i>Konfigurasi Rahasia (Script Properties — Zero Literal Secrets)</h6>
+                    <form id="formSecurity" onsubmit="event.preventDefault(); saveSecurityUI(event); return false;">
+                      <div class="row g-3">
+                        <div class="col-md-6">
+                          <label class="form-label fw-semibold">Google OAuth 2.0 Client ID</label>
+                          <input type="text" class="form-control" id="secOAuthClientId" placeholder="123456-xxxx.apps.googleusercontent.com" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="form-label fw-semibold">Allowlist Email Super Admin (pisahkan koma)</label>
+                          <input type="text" class="form-control" id="secAdminEmails" placeholder="kepalalab@uin-antasari.ac.id, admin@gmail.com" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="form-label fw-semibold">Token Fonnte WA (Opsional — <span id="secFonnteStatus" class="text-muted">Belum diset</span>)</label>
+                          <input type="password" class="form-control" id="secFonnteToken" placeholder="Kosongkan bila tidak ingin mengubah; ketik __HAPUS__ untuk hapus" />
+                        </div>
+                        <div class="col-md-6">
+                          <label class="form-label fw-semibold">Keep-Warm Trigger 1 Menit</label>
+                          <select class="form-select" id="secKeepWarm"><option value="on">Aktif (Disarankan)</option><option value="off">Nonaktif</option></select>
+                        </div>
+                        <div class="col-12"><hr class="my-1" /><h6 class="fw-bold text-warning mb-0"><i class="fas fa-key me-2"></i>Rotasi Kredensial Jalur Login Darurat Tersembunyi</h6><small class="text-muted">Kosongkan bila tidak ingin mengganti sandi darurat saat ini. Disimpan sebagai Salted SHA-256 Hash.</small></div>
+                        <div class="col-md-6"><label class="form-label">Username Darurat</label><input type="text" class="form-control" id="secEmergUser" placeholder="darurat" /></div>
+                        <div class="col-md-6"><label class="form-label">Sandi Darurat Baru (min. 8 karakter)</label><input type="password" class="form-control" id="secEmergPass" placeholder="Kosongkan jika tetap" /></div>
+                      </div>
+                      <button type="submit" class="btn btn-uin mt-4"><i class="fas fa-lock me-2"></i> Simpan ke Script Properties</button>
+                    </form>
+                  </div>
+                </div>
+
+                <!-- Tab 3: Editor Template Struk Thermal 58/80mm -->
+                <div class="tab-pane fade" id="tab-set-struk">
+                  <div class="row g-3">
+                    <div class="col-lg-7">
+                      <div class="card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                          <h6 class="fw-bold mb-0"><i class="fas fa-receipt text-primary me-2"></i>Editor Direktif Struk Bukti Peminjaman</h6>
+                          <select id="strukEditWidth" class="form-select form-select-sm" style="width:110px;" onchange="previewStrukEditor()">
+                            <option value="58">58 mm</option><option value="80">80 mm</option>
+                          </select>
+                        </div>
+                        <textarea id="strukEditText" class="form-control font-monospace mb-3" rows="14" oninput="previewStrukEditor()"></textarea>
+                        <div class="d-flex gap-2">
+                          <button type="button" class="btn btn-uin btn-sm" onclick="saveStrukTemplateUI()"><i class="fas fa-save me-1"></i> Simpan Template</button>
+                          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetStrukTemplateUI()"><i class="fas fa-undo me-1"></i> Reset Bawaan</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-lg-5">
+                      <div class="card p-3">
+                        <h6 class="fw-bold mb-2">Pratinjau Skala 1:1</h6>
+                        <div class="struk-preview-stage" id="strukEditorPreview"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab 4: Utilitas Migrasi Database Aman (gas-migrasi-database) -->
+                <div class="tab-pane fade" id="tab-set-migrasi">
+                  <div class="card p-4">
+                    <h6 class="fw-bold mb-1"><i class="fas fa-right-left text-primary me-2"></i>Migrasi &amp; Delta-Sync dari Spreadsheet SILabIPII Lama</h6>
+                    <p class="text-muted small mb-3">Spreadsheet sumber hanya dibaca (tidak disentuh). Jalankan <b>Pindai (Dry-Run)</b> terlebih dahulu untuk melihat simulasi baris baru &amp; pembaruan sebelum eksekusi.</p>
+                    <div class="input-group mb-3">
+                      <input type="text" id="migrasiSourceInput" class="form-control" placeholder="Tempel URL atau ID Google Spreadsheet SILabIPII v1.0.0 / lama..." />
+                      <button type="button" class="btn btn-outline-primary" onclick="runMigrasiUI(true)"><i class="fas fa-magnifying-glass me-1"></i> Pindai (Dry-Run)</button>
+                      <button type="button" class="btn btn-uin" onclick="runMigrasiUI(false)"><i class="fas fa-play me-1"></i> Jalankan Migrasi</button>
+                    </div>
+                    <div id="migrasiResultBox"></div>
+                  </div>
+                </div>
+
+                <!-- Tab 5: Audit Log -->
+                <div class="tab-pane fade" id="tab-set-audit">
+                  <div class="card p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <h6 class="fw-bold mb-0"><i class="fas fa-clock-rotate-left text-primary me-2"></i>Log Audit Keamanan &amp; Aktivitas</h6>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="loadAuditLogUI(true)"><i class="fas fa-sync"></i></button>
+                    </div>
+                    <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Detail (Teredaksi)</th></tr></thead><tbody id="tblAuditLog"></tbody></table></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- MODALS: EXISTING CRUD + E-SERTIFIKAT + EMERGENCY + STRUK   -->
+    <!-- ========================================================== -->
+
+    <!-- Modal Jalur Login Darurat Tersembunyi Super Admin -->
+    <div class="modal fade" id="modalEmergencyLogin" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <form onsubmit="event.preventDefault(); handleEmergencyLogin(event); return false;">
+            <div class="modal-header bg-warning-subtle">
+              <h5 class="modal-title fw-bold text-warning-emphasis"><i class="fas fa-shield-exclamation me-2"></i>Jalur Darurat Super Admin</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <div class="alert alert-warning small py-2">
+                Gunakan jalur ini <b>hanya</b> apabila Google OAuth 2.0 bermasalah. Seluruh percobaan tercatat otomatis di <code>AuditLog</code> (terkunci 15 menit setelah 5× gagal).
+              </div>
+              <div class="mb-3"><label class="form-label fw-semibold">Username Darurat</label><input type="text" class="form-control" id="emergUsername" value="darurat" required /></div>
+              <div class="mb-2"><label class="form-label fw-semibold">Kata Sandi Darurat</label><input type="password" class="form-control" id="emergPassword" required placeholder="Masukkan sandi darurat dari Log Setup" /></div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+              <button type="submit" class="btn btn-uin" id="btnEmergSubmit"><i class="fas fa-key me-1"></i> Masuk Jalur Darurat</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Buat/Edit Kegiatan E-Sertifikat + Template Scanner + Upload Aset -->
+    <div class="modal fade" id="modalCertEvent" tabindex="-1">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <form id="formCertEvent" onsubmit="event.preventDefault(); saveCertEventUI(event); return false;">
+            <div class="modal-header">
+              <h5 class="modal-title fw-bold" id="modalCertEventTitle"><i class="fas fa-award text-primary me-2"></i>Kegiatan E-Sertifikat</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="ceId" />
+              <div class="row g-3">
+                <div class="col-lg-8">
+                  <div class="row g-3">
+                    <div class="col-md-7"><label class="form-label fw-semibold">Nama Kegiatan *</label><input type="text" class="form-control" id="ceNama" required placeholder="Misal: Workshop Otomasi Perpustakaan SLiMS" /></div>
+                    <div class="col-md-5"><label class="form-label fw-semibold">Tanggal Kegiatan *</label><input type="date" class="form-control" id="ceTanggal" required /></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Tema Kegiatan *</label><input type="text" class="form-control" id="ceTema" required placeholder="Transformasi Digital Layanan Informasi Islam" /></div>
+                    <div class="col-md-6"><label class="form-label fw-semibold">Penyelenggara / Lokasi</label><input type="text" class="form-control" id="ceLokasi" value="Laboratorium Prodi IPII UIN Antasari" /></div>
+                    <div class="col-md-6"><label class="form-label fw-semibold">Format Nomor Sertifikat</label><input type="text" class="form-control font-monospace" id="ceFormatNomor" value="{{urut}}/SILAB-IPII/{{bulan_romawi}}/{{tahun}}" /></div>
+                    <div class="col-md-4">
+                      <label class="form-label fw-semibold">Engine Template</label>
+                      <select class="form-select" id="ceJenisTemplate">
+                        <option value="SLIDES">Google Slides</option>
+                        <option value="DOCS">Google Docs</option>
+                      </select>
+                    </div>
+                    <div class="col-md-8">
+                      <label class="form-label fw-semibold">URL / ID Template Google Slides atau Docs</label>
+                      <div class="input-group">
+                        <input type="text" class="form-control" id="ceTemplateId" placeholder="Kosongkan untuk template bawaan otomatis, atau tempel link Slides/Docs..." />
+                        <button type="button" class="btn btn-outline-primary" onclick="scanCertTemplateUI()"><i class="fas fa-radar me-1"></i> Pindai {{...}}</button>
+                      </div>
+                      <div id="ceScanResult" class="small mt-1"></div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label fw-semibold">Status Kegiatan</label>
+                      <select class="form-select" id="ceStatus"><option value="Aktif">Aktif</option><option value="Draft">Draft</option><option value="Arsip">Arsip</option></select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                      <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="ceIzinUnduh" checked />
+                        <label class="form-check-label fw-semibold" for="ceIzinUnduh">Izinkan Unduh PDF di Landing Page Verifikasi</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Upload 3 Aset Gambar ke Google Drive -->
+                  <hr class="my-3" />
+                  <h6 class="fw-bold mb-2"><i class="fas fa-images text-primary me-2"></i>Unggah Aset Gambar Kustom (tersimpan di Google Drive)</h6>
+                  <div class="row g-3">
+                    <div class="col-md-4">
+                      <input type="hidden" id="ceLogoId" />
+                      <div class="asset-dropzone" onclick="document.getElementById('fileLogo').click()">
+                        <img id="prevLogo" class="asset-preview-img d-none" alt="Logo" />
+                        <div class="fw-semibold small"><i class="fas fa-upload me-1 text-primary"></i>Logo Kegiatan</div>
+                        <small class="text-muted">PNG/JPG ≤ 2MB</small>
+                        <input type="file" id="fileLogo" class="d-none" accept="image/png,image/jpeg,image/webp" onchange="uploadCertAssetUI(this, 'logo')" />
+                      </div>
+                    </div>
+                    <div class="col-md-4">
+                      <input type="hidden" id="ceTtdId" />
+                      <div class="asset-dropzone" onclick="document.getElementById('fileTtd').click()">
+                        <img id="prevTtd" class="asset-preview-img d-none" alt="TTD" />
+                        <div class="fw-semibold small"><i class="fas fa-signature me-1 text-primary"></i>Tanda Tangan / Stempel</div>
+                        <small class="text-muted">PNG Transparan ≤ 2MB</small>
+                        <input type="file" id="fileTtd" class="d-none" accept="image/png,image/jpeg,image/webp" onchange="uploadCertAssetUI(this, 'ttd')" />
+                      </div>
+                    </div>
+                    <div class="col-md-4">
+                      <input type="hidden" id="ceBgId" />
+                      <div class="asset-dropzone" onclick="document.getElementById('fileBg').click()">
+                        <img id="prevBg" class="asset-preview-img d-none" alt="Background" />
+                        <div class="fw-semibold small"><i class="fas fa-panorama me-1 text-primary"></i>Background Sertifikat</div>
+                        <small class="text-muted">Landscape PNG/JPG ≤ 2MB</small>
+                        <input type="file" id="fileBg" class="d-none" accept="image/png,image/jpeg,image/webp" onchange="uploadCertAssetUI(this, 'bg')" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Sticky Placeholder Reference (Click-to-Copy) -->
+                <div class="col-lg-4">
+                  <div class="card p-3 bg-body-tertiary h-100">
+                    <h6 class="fw-bold mb-2"><i class="fas fa-code text-primary me-1"></i>Daftar Placeholder Template</h6>
+                    <p class="small text-muted mb-2">Klik placeholder untuk menyalin, lalu tempel di Google Slides / Docs Anda (mendukung <code>|kapital</code>, <code>|judul</code>, <code>|tanggal:dd/MM/yyyy</code>):</p>
+                    <div class="mb-3" id="placeholderChipsBox">
+                      <span class="placeholder-chip" onclick="copyTextClip('{{nama_kegiatan}}')">{{nama_kegiatan}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{tema_kegiatan}}')">{{tema_kegiatan}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{tanggal}}')">{{tanggal}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{nama_peserta}}')">{{nama_peserta}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{peran_peserta}}')">{{peran_peserta}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{identitas_nim_nip}}')">{{identitas_nim_nip}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{instansi}}')">{{instansi}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{nomor_sertifikat}}')">{{nomor_sertifikat}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{token_validasi}}')">{{token_validasi}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{qr_validasi}}')">{{qr_validasi}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{aset_logo}}')">{{aset_logo}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{aset_ttd}}')">{{aset_ttd}}</span>
+                      <span class="placeholder-chip" onclick="copyTextClip('{{aset_bg}}')">{{aset_bg}}</span>
+                    </div>
+                    <div id="ceCustomFieldsDetected" class="small text-muted"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+              <button type="submit" class="btn btn-uin"><i class="fas fa-save me-1"></i> Simpan Kegiatan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Peserta & Micro-Batch Generator E-Sertifikat -->
+    <div class="modal fade" id="modalCertParticipants" tabindex="-1">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title fw-bold mb-0" id="cpEventTitle">Peserta E-Sertifikat</h5>
+              <small class="text-muted" id="cpEventSub">-</small>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <!-- Toolbar Tambah / Impor / Batch Generate -->
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+              <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" onclick="toggleParticipantAddPanel('single')"><i class="fas fa-user-plus me-1"></i> Tambah Satuan</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" onclick="toggleParticipantAddPanel('bulk')"><i class="fas fa-file-import me-1"></i> Impor Massal (Tempel Daftar)</button>
+              </div>
+              <button type="button" class="btn btn-uin btn-sm" id="btnStartBatchGen" onclick="startMicroBatchGenerate()">
+                <i class="fas fa-bolt me-1"></i> Generate Semua Pending (Batch Aman GAS)
+              </button>
+            </div>
+
+            <!-- Panel Tambah Satuan (dengan Auto-Form Builder jika template punya field kustom!) -->
+            <div id="panelAddSingle" class="card p-3 mb-3 d-none bg-body-tertiary">
+              <form onsubmit="event.preventDefault(); saveSingleParticipantUI(event); return false;">
+                <div class="row g-2">
+                  <div class="col-md-4"><input type="text" id="spNama" class="form-control form-control-sm" placeholder="Nama Lengkap Peserta *" required /></div>
+                  <div class="col-md-2"><input type="text" id="spNim" class="form-control form-control-sm" placeholder="NIM / NIP" /></div>
+                  <div class="col-md-2"><input type="text" id="spPeran" class="form-control form-control-sm" value="Peserta" placeholder="Peran" /></div>
+                  <div class="col-md-4"><input type="email" id="spEmail" class="form-control form-control-sm" placeholder="Email (untuk kirim notif & E-Sertifikat Saya)" /></div>
+                  <div class="col-12" id="spDynamicCustomInputs"></div>
+                </div>
+                <div class="mt-2 text-end">
+                  <button type="button" class="btn btn-sm btn-light" onclick="toggleParticipantAddPanel('none')">Tutup</button>
+                  <button type="submit" class="btn btn-sm btn-uin">Simpan Peserta</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Panel Impor Massal -->
+            <div id="panelAddBulk" class="card p-3 mb-3 d-none bg-body-tertiary">
+              <label class="form-label small fw-semibold">Tempel daftar peserta (1 baris per peserta: <code>Nama, NIM/NIP, Peran, Email</code> — cukup Nama saja juga bisa):</label>
+              <textarea id="bulkParticipantsText" class="form-control font-monospace form-control-sm mb-2" rows="4" placeholder="Ahmad Fauzi, 220101001, Peserta, ahmad@uin-antasari.ac.id&#10;Siti Rahmah, 220101002, Pemateri, siti@uin-antasari.ac.id"></textarea>
+              <div class="text-end">
+                <button type="button" class="btn btn-sm btn-light" onclick="toggleParticipantAddPanel('none')">Tutup</button>
+                <button type="button" class="btn btn-sm btn-uin" onclick="saveBulkParticipantsUI()">Impor Semua Baris</button>
+              </div>
+            </div>
+
+            <!-- Live Micro-Batch Progress Bar -->
+            <div id="batchGenProgressBox" class="batch-progress-card mb-3 d-none">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong class="small text-primary"><i class="fas fa-gears fa-spin me-1"></i> <span id="batchGenStatusText">Memproses batch...</span></strong>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="pauseMicroBatchGenerate()">Jeda</button>
+              </div>
+              <div class="progress" style="height: 10px; border-radius: 10px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" id="batchGenBar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Tabel Peserta -->
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Peserta</th>
+                    <th>Peran</th>
+                    <th>No. Sertifikat</th>
+                    <th>Token Validasi</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tblCertParticipants"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Pratinjau & Cetak Struk Bukti Peminjaman Thermal 58/80mm -->
+    <div class="modal fade" id="modalStrukPreview" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold"><i class="fas fa-receipt text-primary me-2"></i>Bukti Peminjaman &amp; QR Verifikasi</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="struk-preview-stage mb-3" id="strukModalStage"></div>
+            <div class="d-grid gap-2">
+              <button type="button" class="btn btn-uin" onclick="printStrukBrowserUI()"><i class="fas fa-print me-2"></i>Cetak (Dialog Browser / Thermal USB)</button>
+              <div class="row g-2">
+                <div class="col-6"><button type="button" class="btn btn-outline-primary w-100 btn-sm" onclick="printStrukBluetoothUI()"><i class="fab fa-bluetooth-b me-1"></i> Web Bluetooth</button></div>
+                <div class="col-6"><button type="button" class="btn btn-outline-secondary w-100 btn-sm" onclick="printStrukRawBtUI()"><i class="fab fa-android me-1"></i> RawBT Android</button></div>
+              </div>
+              <button type="button" class="btn btn-outline-success btn-sm" onclick="copyCurrentBuktiVerifyUrl()"><i class="fas fa-link me-1"></i> Salin Tautan Verifikasi QR</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Konfigurasi Cepat URL API (Jika js/config.js belum diisi) -->
+    <div class="modal fade" id="modalApiConfig" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <form onsubmit="event.preventDefault(); saveLocalApiUrl(event); return false;">
+            <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fas fa-plug text-primary me-2"></i>Hubungkan URL Backend GAS</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+              <p class="small text-muted">Tempelkan URL Web App Apps Script Anda (berakhiran <code>/exec</code>) agar aplikasi terhubung ke Google Sheets &amp; Drive.</p>
+              <input type="url" id="localApiUrlInput" class="form-control" required placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan &amp; Hubungkan</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXISTING CRUD MODALS (Lab, Alat, Koleksi, PinjamLab, PinjamAlat, PinjamKoleksi, Kegiatan, SOP, Modul, User) -->
+    <div class="modal fade" id="modalLab" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formLab" onsubmit="event.preventDefault(); saveEntity(event, 'lab'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalLabTitle">Tambah Laboratorium</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="labId" /><div class="mb-3"><label class="form-label">Nama Laboratorium</label><input type="text" class="form-control" id="labNama" required /></div><div class="mb-3"><label class="form-label">Lokasi / Gedung</label><input type="text" class="form-control" id="labLokasi" required /></div><div class="mb-3"><label class="form-label">Kapasitas (Orang)</label><input type="number" class="form-control" id="labKapasitas" required min="1" /></div><div class="mb-3"><label class="form-label">PIC / Penanggung Jawab</label><input type="text" class="form-control" id="labPic" required /></div><div class="mb-3"><label class="form-label">Status</label><select class="form-select" id="labStatus"><option value="Aktif">Aktif</option><option value="Maintenance">Maintenance</option><option value="Nonaktif">Nonaktif</option></select></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalAlat" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formAlat" onsubmit="event.preventDefault(); saveEntity(event, 'alat'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalAlatTitle">Tambah Inventaris Alat</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="alatId" /><div class="mb-3"><label class="form-label">Kode Barang</label><input type="text" class="form-control" id="alatKode" required /></div><div class="mb-3"><label class="form-label">Nama Barang / Alat</label><input type="text" class="form-control" id="alatNama" required /></div><div class="mb-3"><label class="form-label">Kategori</label><input type="text" class="form-control" id="alatKategori" required /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Jumlah</label><input type="number" class="form-control" id="alatJumlah" required min="1" /></div><div class="col-md-6 mb-3"><label class="form-label">Satuan</label><input type="text" class="form-control" id="alatSatuan" required value="Unit" /></div></div><div class="mb-3"><label class="form-label">Kondisi</label><select class="form-select" id="alatKondisi"><option value="Baik">Baik</option><option value="Rusak Ringan">Rusak Ringan</option><option value="Rusak Berat">Rusak Berat</option></select></div><div class="mb-3"><label class="form-label">Lokasi Simpan</label><input type="text" class="form-control" id="alatLokasi" required /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalKoleksi" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formKoleksi" onsubmit="event.preventDefault(); saveEntity(event, 'koleksi'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalKoleksiTitle">Tambah Koleksi Pustaka</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="koleksiId" /><div class="mb-3"><label class="form-label">Kode Koleksi</label><input type="text" class="form-control" id="koleksiKode" required /></div><div class="mb-3"><label class="form-label">Judul Koleksi</label><input type="text" class="form-control" id="koleksiJudul" required /></div><div class="mb-3"><label class="form-label">Kategori</label><select class="form-select" id="koleksiKategori"><option value="Buku">Buku</option><option value="Skripsi">Skripsi</option><option value="Laporan">Laporan</option><option value="Jurnal">Jurnal</option></select></div><div class="mb-3"><label class="form-label">Pengarang</label><input type="text" class="form-control" id="koleksiPengarang" required /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Tahun</label><input type="number" class="form-control" id="koleksiTahun" required /></div><div class="col-md-6 mb-3"><label class="form-label">Jumlah Eksemplar</label><input type="number" class="form-control" id="koleksiJumlah" required min="1" /></div></div><div class="mb-3"><label class="form-label">Lokasi Rak</label><input type="text" class="form-control" id="koleksiLokasi" required /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalPinjamLab" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formPinjamLab" onsubmit="event.preventDefault(); saveEntity(event, 'pinjamlab'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold">Ajukan Peminjaman Ruang Lab</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="plId" /><div class="mb-3"><label class="form-label">Pilih Laboratorium</label><select class="form-select" id="plLab" required></select></div><div class="mb-3"><label class="form-label">Tanggal Penggunaan</label><input type="date" class="form-control" id="plTanggal" required /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Jam Mulai</label><input type="time" class="form-control" id="plJamMulai" required /></div><div class="col-md-6 mb-3"><label class="form-label">Jam Selesai</label><input type="time" class="form-control" id="plJamSelesai" required /></div></div><div class="mb-3"><label class="form-label">Mata Kuliah / Nama Acara</label><input type="text" class="form-control" id="plMataKuliah" required /></div><div class="mb-3"><label class="form-label">Dosen / Asisten Pengampu</label><input type="text" class="form-control" id="plDosen" required /></div><div class="mb-3"><label class="form-label">Email Notifikasi Bukti Peminjaman</label><input type="email" class="form-control" id="plEmail" placeholder="email@uin-antasari.ac.id" /></div><div class="mb-3"><label class="form-label">Tujuan Praktikum</label><textarea class="form-control" id="plTujuan" rows="2" required></textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Kirim Pengajuan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalPinjamAlat" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formPinjamAlat" onsubmit="event.preventDefault(); saveEntity(event, 'pinjamalat'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold">Ajukan Peminjaman Alat</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="paId" /><div class="mb-3"><label class="form-label">Pilih Alat</label><select class="form-select" id="paAlat" required></select></div><div class="mb-3"><label class="form-label">Jumlah Pinjam</label><input type="number" class="form-control" id="paJumlah" required min="1" value="1" /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Tanggal Pinjam</label><input type="date" class="form-control" id="paTglPinjam" required /></div><div class="col-md-6 mb-3"><label class="form-label">Tenggat Kembali</label><input type="date" class="form-control" id="paTglKembali" required /></div></div><div class="mb-3"><label class="form-label">Email Notifikasi Bukti &amp; Pengingat</label><input type="email" class="form-control" id="paEmail" placeholder="email@uin-antasari.ac.id" /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Kirim Pengajuan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalPinjamKoleksi" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formPinjamKoleksi" onsubmit="event.preventDefault(); saveEntity(event, 'pinjamkoleksi'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold">Ajukan Peminjaman Koleksi</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="pkId" /><div class="mb-3"><label class="form-label">Pilih Judul Koleksi</label><select class="form-select" id="pkKoleksi" required></select></div><div class="mb-3"><label class="form-label">Jumlah Eksemplar</label><input type="number" class="form-control" id="pkJumlah" required min="1" value="1" /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Tanggal Pinjam</label><input type="date" class="form-control" id="pkTglPinjam" required /></div><div class="col-md-6 mb-3"><label class="form-label">Tenggat Kembali</label><input type="date" class="form-control" id="pkTglKembali" required /></div></div><div class="mb-3"><label class="form-label">Email Notifikasi Bukti &amp; Pengingat</label><input type="email" class="form-control" id="pkEmail" placeholder="email@uin-antasari.ac.id" /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Kirim Pengajuan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalKegiatan" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formKegiatan" onsubmit="event.preventDefault(); saveEntity(event, 'kegiatan'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalKegiatanTitle">Laporan Kegiatan Praktikum</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="kegId" /><div class="mb-3"><label class="form-label">Tanggal Praktikum</label><input type="date" class="form-control" id="kegTanggal" required /></div><div class="mb-3"><label class="form-label">Mata Kuliah</label><input type="text" class="form-control" id="kegMk" required /></div><div class="mb-3"><label class="form-label">Dosen / Asisten</label><input type="text" class="form-control" id="kegDosen" required /></div><div class="mb-3"><label class="form-label">Topik Praktikum</label><textarea class="form-control" id="kegTopik" rows="2" required></textarea></div><div class="mb-3"><label class="form-label">URL Foto Dokumentasi</label><input type="url" class="form-control" id="kegDokumentasi" /></div><div class="mb-3"><label class="form-label">URL Laporan</label><input type="url" class="form-control" id="kegLaporan" /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan Kegiatan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalSOP" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formSOP" onsubmit="event.preventDefault(); saveEntity(event, 'sop'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalSOPTitle">Tambah Dokumen SOP</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="sopId" /><div class="mb-3"><label class="form-label">Judul SOP</label><input type="text" class="form-control" id="sopJudul" required /></div><div class="mb-3"><label class="form-label">Kategori</label><input type="text" class="form-control" id="sopKategori" required /></div><div class="mb-3"><label class="form-label">Deskripsi</label><textarea class="form-control" id="sopDeskripsi" rows="2"></textarea></div><div class="mb-3"><label class="form-label">URL File PDF (Google Drive)</label><input type="url" class="form-control" id="sopFile" required /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalModul" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formModul" onsubmit="event.preventDefault(); saveEntity(event, 'modul'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalModulTitle">Tambah Modul Praktikum</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="modulId" /><div class="mb-3"><label class="form-label">Nama Modul</label><input type="text" class="form-control" id="modulNama" required /></div><div class="mb-3"><label class="form-label">Mata Kuliah</label><input type="text" class="form-control" id="modulMk" required /></div><div class="mb-3"><label class="form-label">Semester</label><input type="number" class="form-control" id="modulSemester" required min="1" max="8" /></div><div class="mb-3"><label class="form-label">URL File PDF</label><input type="url" class="form-control" id="modulFile" required /></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan</button></div></form></div></div></div>
+
+    <div class="modal fade" id="modalUser" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formUser" onsubmit="event.preventDefault(); saveEntity(event, 'user'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalUserTitle">Tambah Pengguna</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="userUsernameLama" /><div class="mb-3"><label class="form-label">Username / NIM / NIP</label><input type="text" class="form-control" id="userUsername" required /></div><div class="mb-3"><label class="form-label">Nama Lengkap</label><input type="text" class="form-control" id="userFullname" required /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Email</label><input type="email" class="form-control" id="userEmail" placeholder="email@uin-antasari.ac.id" /></div><div class="col-md-6 mb-3"><label class="form-label">No. WA (08...)</label><input type="text" class="form-control" id="userWa" placeholder="0812..." /></div></div><div class="mb-3"><label class="form-label">Role Akses</label><select class="form-select" id="userRole"><option value="Mahasiswa">Mahasiswa IPII</option><option value="Dosen">Dosen Prodi IPII</option><option value="Admin">Super Admin (Kepala Lab)</option></select></div><div class="mb-3"><label class="form-label">Password</label><input type="password" class="form-control" id="userPassword" /><div class="form-text">Kosongkan bila tidak ingin mengubah password saat edit.</div></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan Pengguna</button></div></form></div></div></div>
+
+    <!-- External Libraries (CDN) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+    <script async defer src="https://accounts.google.com/gsi/client"></script>
+
+    <!-- SILabIPII v2.0.0 Modular App Scripts -->
+    <script defer src="js/config.js?v=2.0.0"></script>
+    <script defer src="js/turbo-api.js?v=2.0.0"></script>
+    <script defer src="js/struk-engine.js?v=2.0.0"></script>
+    <script defer src="js/app-core.js?v=2.0.0"></script>
+    <script defer src="js/app-modules.js?v=2.0.0"></script>
+  </body>
+</html>
