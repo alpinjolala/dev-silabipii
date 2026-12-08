@@ -1722,3 +1722,318 @@
   .verify-card-shell { padding: 18px; border-radius: 18px; }
   .btn, .nav-item-custom, .form-control, .form-select { min-height: 42px; }
 }
+
+
+/* ========================================================================= */
+/* SILabIPII v2.1 UPGRADE STYLES (15 ENHANCEMENTS)                           */
+/* ========================================================================= */
+
+/* 1. FIX SCROLLING STUDIO E-SERTIFIKAT & MODAL SCROLLABLE FORM (ITEM #1) */
+.modal-dialog-scrollable .modal-content {
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-dialog-scrollable .modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+.modal-dialog-scrollable .modal-header,
+.modal-dialog-scrollable .modal-footer {
+  flex-shrink: 0;
+}
+.modal-dialog-scrollable .modal-body {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(100vh - 180px);
+}
+#page-esertifikat,
+.app-page {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: visible;
+}
+.app-page .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.app-page .table-responsive::-webkit-scrollbar { height: 7px; }
+.app-page .table-responsive::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 6px; }
+#page-esertifikat .table td,
+#page-esertifikat .table th {
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* 2. DESKTOP & MOBILE SIDEBAR SLIDER TOGGLE (ITEM #9) */
+@media (min-width: 992px) {
+  .sidebar {
+    transition: width 0.26s cubic-bezier(0.4, 0, 0.2, 1), padding 0.26s ease, opacity 0.2s ease, border-color 0.2s ease;
+    overflow-x: hidden;
+  }
+  .app-window.sidebar-collapsed .sidebar {
+    width: 0 !important;
+    min-width: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    border-right: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* 3. KARTU BUKTI PENGAJUAN & PEMINJAMAN MODERN (ITEM #2) */
+.voucher-card {
+  background: var(--bg-surface);
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(108, 92, 231, 0.14);
+}
+.voucher-header {
+  background: var(--primary-gradient);
+  color: #ffffff;
+  padding: 20px 22px;
+  position: relative;
+}
+.voucher-header .voucher-org {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+.voucher-divider {
+  border-top: 2px dashed var(--border-subtle);
+  margin: 0 18px;
+  position: relative;
+}
+.voucher-divider::before,
+.voucher-divider::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-muted);
+}
+.voucher-divider::before { left: -28px; }
+.voucher-divider::after { right: -28px; }
+.voucher-meta-tile {
+  background: var(--bg-muted);
+  border-radius: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+}
+.voucher-meta-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.voucher-meta-val {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+/* 4. THEME COLOR SWATCH PICKER (ITEM #7) */
+.theme-swatch-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.theme-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 50px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.theme-swatch-btn:hover,
+.theme-swatch-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  transform: translateY(-1px);
+}
+.theme-swatch-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+/* 5. COVER THUMBNAILS (INVENTARIS, SOP, MODUL) & GALERI LAB (ITEMS #10, #11, #12, #15) */
+.inv-cover-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-muted);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.doc-cover-thumb {
+  width: 48px;
+  height: 62px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  background: var(--primary-subtle);
+  flex-shrink: 0;
+}
+.doc-cover-placeholder {
+  width: 48px;
+  height: 62px;
+  border-radius: 10px;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+.lab-card-clickable {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.lab-card-clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary) !important;
+  box-shadow: var(--shadow-card-hover);
+}
+.lab-card-thumb {
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-color);
+}
+.lab-carousel-img {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  background: #0f172a;
+  border-radius: 14px;
+}
+.lab-thumb-item {
+  position: relative;
+  width: 92px;
+  height: 74px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+.lab-thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+.lab-thumb-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  font-size: 0.68rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* 6. PORTAL CUSTOM BANNER & COVER (ITEM #13) */
+.portal-custom-banner {
+  width: 100%;
+  max-height: 195px;
+  object-fit: cover;
+  border-radius: 18px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+}
+
+/* 7. BARCODE LABEL INVENTARIS PREVIEW (ITEM #10) */
+.barcode-preview-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+.barcode-sticker {
+  background: #ffffff;
+  color: #111827;
+  border: 1.5px solid #1e293b;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.barcode-sticker.sz-50x30 { width: 210px; min-height: 126px; }
+.barcode-sticker.sz-70x35 { width: 280px; min-height: 144px; }
+.barcode-sticker-hdr {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #cbd5e1;
+  width: 100%;
+  padding-bottom: 2px;
+  margin-bottom: 2px;
+}
+.barcode-sticker-name {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barcode-sticker-loc {
+  font-size: 8.5px;
+  color: #475569;
+}
+
+/* 8. PREVIEW KOP LAPORAN PDF (ITEM #14) */
+.kop-preview-box {
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+.kop-preview-line {
+  border-top: 3px solid #111827;
+  border-bottom: 1px solid #111827;
+  height: 5px;
+  margin-top: 10px;
+}

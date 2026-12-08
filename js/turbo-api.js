@@ -13,7 +13,7 @@
   'use strict';
 
   var BACA = {};
-  'auth.config public.boot auth.boot dashboard.stats data.list approval.list analytics.report cert.events cert.participants cert.mine cert.verify bukti.verify struk.list notif.config notif.queue crm.list reminder.preview security.get audit.list migrasi.scan'
+  'auth.config public.boot auth.boot dashboard.stats data.list approval.list analytics.report cert.events cert.participants cert.mine cert.verify bukti.verify struk.list klasifikasi.list web.imageDataUrl notif.config notif.queue crm.list reminder.preview security.get audit.list migrasi.scan'
     .split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
 
   function debounce(fn, ms) {
@@ -128,12 +128,12 @@
 
         if (!res.ok) {
           var er = res.error || {};
-          if (er.code === 'AUTH_REQUIRED' && action !== 'auth.login' && action !== 'auth.google' && action !== 'auth.emergency') {
+          if (er.code === 'AUTH_REQUIRED' && !opts.skipExpire && action !== 'auth.login' && action !== 'auth.google' && action !== 'auth.emergency' && action !== 'auth.logout') {
             if (self.onAuthExpired) self.onAuthExpired(er.message);
           }
           throw new ApiError(er.code, er.message, er.fields);
         }
-        if (!BACA[action] && action !== 'batch') {
+        if (!BACA[action] && action !== 'batch' && !opts.skipInvalidate) {
           Data.setelahTulis(opts.sesudah, res.sesudah);
         }
         return opts.lengkap ? res : res.data;

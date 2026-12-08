@@ -25,9 +25,14 @@
     batchRunning: false,
     batchPaused: false,
     detectedCustomFields: [],
+    legacyBulkRows: [],
+    userImportRows: [],
+    klasifikasiList: [],
+    barcodeItems: [],
     analyticsData: null,
     chartTrend: null,
     chartCert: null,
+    currentBuktiPayload: null,
     currentStrukData: null,
     currentStrukOps: null,
     currentBuktiUrl: '',
@@ -58,15 +63,18 @@
     tbody.innerHTML = rows.length ? rows.map(function (ev) {
       var s = ev.stats || { total: 0, terbit: 0, pending: 0 };
       var pct = s.total > 0 ? Math.round((s.terbit / s.total) * 100) : 0;
-      var tplBadge = ev.jenis_template === 'DOCS'
-        ? '<span class="badge rounded-pill pill-inuse">Google Docs</span>'
-        : '<span class="badge rounded-pill pill-pending">Google Slides</span>';
+      var tplBadge = ev.jenis_template === 'ARSIP'
+        ? '<span class="badge rounded-pill pill-valid">Arsip Prodi</span>'
+        : (ev.jenis_template === 'DOCS'
+          ? '<span class="badge rounded-pill pill-inuse">Google Docs</span>'
+          : '<span class="badge rounded-pill pill-pending">Google Slides</span>');
+      var klsTag = ev.kode_klasifikasi ? ' · <code class="small">' + esc(ev.kode_klasifikasi) + '</code>' : '';
       var asetDots =
         '<span class="badge ' + (ev.aset_logo_id ? 'bg-success' : 'bg-secondary-subtle text-muted') + ' me-1">Logo</span>' +
         '<span class="badge ' + (ev.aset_ttd_id ? 'bg-success' : 'bg-secondary-subtle text-muted') + ' me-1">TTD</span>' +
         '<span class="badge ' + (ev.aset_bg_id ? 'bg-success' : 'bg-secondary-subtle text-muted') + '">BG</span>';
       return '<tr>' +
-        '<td><b>' + esc(ev.nama_kegiatan) + '</b><div class="small text-muted">' + esc(ev.tema_kegiatan) + '</div></td>' +
+        '<td><b>' + esc(ev.nama_kegiatan) + '</b><div class="small text-muted">' + esc(ev.tema_kegiatan) + klsTag + '</div></td>' +
         '<td>' + esc(ev.tanggal) + '</td>' +
         '<td>' + tplBadge + '</td>' +
         '<td>' + asetDots + '</td>' +
@@ -90,6 +98,7 @@
       if (img) { img.src = ''; img.classList.add('d-none'); }
     });
     ['ceId', 'ceLogoId', 'ceTtdId', 'ceBgId'].forEach(function (fid) { document.getElementById(fid).value = ''; });
+    if (win.fillKlasifikasiSelect) win.fillKlasifikasiSelect('ceKlasifikasiId', 'SERTIFIKAT');
 
     if (id) {
       var ev = ModState.certEvents.find(function (x) { return x.id === id; });
@@ -100,8 +109,12 @@
         document.getElementById('ceTema').value = ev.tema_kegiatan || '';
         document.getElementById('ceTanggal').value = ev.tanggal || '';
         document.getElementById('ceLokasi').value = ev.lokasi_penyelenggara || '';
-        document.getElementById('ceFormatNomor').value = ev.format_nomor || '{{urut}}/SILAB-IPII/{{bulan_romawi}}/{{tahun}}';
-        document.getElementById('ceJenisTemplate').value = ev.jenis_template || 'SLIDES';
+        var elKlsSel = document.getElementById('ceKlasifikasiId');
+        if (elKlsSel) elKlsSel.value = ev.klasifikasi_id || '';
+        var elKlsKode = document.getElementById('ceKodeKlasifikasi');
+        if (elKlsKode) elKlsKode.value = ev.kode_klasifikasi || 'PP.00.9';
+        document.getElementById('ceFormatNomor').value = ev.format_nomor || '{{urut}}/Un.14/III.5/{{klasifikasi}}/{{bulan_romawi}}/{{tahun}}';
+        document.getElementById('ceJenisTemplate').value = ev.jenis_template === 'DOCS' ? 'DOCS' : 'SLIDES';
         document.getElementById('ceTemplateId').value = ev.template_file_id || '';
         document.getElementById('ceStatus').value = ev.status || 'Aktif';
         document.getElementById('ceIzinUnduh').checked = String(ev.izin_unduh_publik || 'TRUE').toUpperCase() !== 'FALSE';
@@ -115,8 +128,25 @@
       }
     } else {
       document.getElementById('modalCertEventTitle').innerHTML = '<i class="fas fa-award text-primary me-2"></i>Buat Kegiatan E-Sertifikat Baru';
+      var elKlsDef = document.getElementById('ceKodeKlasifikasi');
+      if (elKlsDef) elKlsDef.value = 'PP.00.9';
+      document.getElementById('ceFormatNomor').value = '{{urut}}/Un.14/III.5/{{klasifikasi}}/{{bulan_romawi}}/{{tahun}}';
     }
     win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCertEvent')).show();
+  };
+
+  win.onSelectCertKlasifikasi = function (klsId) {
+    if (!klsId) return;
+    var src = (ModState.klasifikasiList && ModState.klasifikasiList.length)
+      ? ModState.klasifikasiList
+      : ((win.SilabState && win.SilabState.bootData && win.SilabState.bootData.klasifikasi) || []);
+    var found = src.find(function (k) { return String(k.id) === String(klsId); });
+    if (found) {
+      var elKode = document.getElementById('ceKodeKlasifikasi');
+      var elFmt = document.getElementById('ceFormatNomor');
+      if (elKode) elKode.value = found.kode_klasifikasi || 'PP.00.9';
+      if (elFmt && found.format_pola) elFmt.value = found.format_pola;
+    }
   };
 
   // Pemindai Template Google Slides / Docs (gas-doc-engine: Template = Skema)
@@ -189,13 +219,15 @@
   };
 
   win.saveCertEventUI = function () {
-    var val = function (id) { return document.getElementById(id).value.trim(); };
+    var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
     var payload = {
       id: val('ceId'),
       nama_kegiatan: val('ceNama'),
       tema_kegiatan: val('ceTema'),
       tanggal: val('ceTanggal'),
       lokasi_penyelenggara: val('ceLokasi'),
+      klasifikasi_id: val('ceKlasifikasiId'),
+      kode_klasifikasi: val('ceKodeKlasifikasi') || 'PP.00.9',
       format_nomor: val('ceFormatNomor'),
       jenis_template: val('ceJenisTemplate'),
       template_file_id: val('ceTemplateId'),
@@ -438,6 +470,7 @@
     document.getElementById('loginPage').classList.add('d-none');
     document.getElementById('mainApp').classList.add('d-none');
     document.getElementById('verifyLandingPage').classList.remove('d-none');
+    if (win.scrollToTopAll) win.scrollToTopAll();
     var inp = document.getElementById('verifyTokenInput');
     if (inp) inp.value = prefillToken || '';
     if (prefillToken) {
@@ -451,6 +484,7 @@
     // Tetap aman di dalam iframe tanpa reload URL!
     try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
     document.getElementById('verifyLandingPage').classList.add('d-none');
+    if (win.scrollToTopAll) win.scrollToTopAll();
     if (win.SilabState && win.SilabState.token) {
       document.getElementById('mainApp').classList.remove('d-none');
     } else {
@@ -462,9 +496,16 @@
     var code = String(rawCode || '').trim();
     var target = document.getElementById(targetElId);
     if (!code || !target) return;
-    target.innerHTML = '<div class="silab-skeleton" style="height:120px;"></div>';
 
     var isBukti = /^BP-/i.test(code);
+    // Item #3: Validasi E-Sertifikat wajib memakai Kode Token unik, bukan Nomor Sertifikat
+    if (!isBukti && code.indexOf('/') !== -1) {
+      target.innerHTML = '<div class="verify-status-banner notfound"><i class="fas fa-circle-info fa-2x"></i><div><b>Gunakan Kode Token Sertifikat (Bukan Nomor Sertifikat)</b><div class="small">Pengecekan keabsahan E-Sertifikat dilakukan berdasarkan <b>Kode Token unik</b> (contoh: <code>SLB-2026-XXXXXXXX</code> atau <code>SLB-ARSIP-...</code>) atau dengan memindai QR Code pada sertifikat.</div></div></div>';
+      return;
+    }
+
+    target.innerHTML = '<div class="silab-skeleton" style="height:120px;"></div>';
+
     var action = isBukti ? 'bukti.verify' : 'cert.verify';
     var payload = isBukti ? { kode: code } : { token: code };
 
@@ -476,14 +517,20 @@
         }
         var clsB = res.valid ? 'valid' : 'revoked';
         target.innerHTML = '<div class="verify-status-banner ' + clsB + ' mb-3"><i class="fas ' + (res.valid ? 'fa-circle-check' : 'fa-triangle-exclamation') + ' fa-2x"></i><div><b>' + (res.valid ? 'BUKTI PEMINJAMAN RESMI TERVERIFIKASI' : 'TANDA TANGAN QR TIDAK VALID') + '</b><div class="small">' + esc(res.message) + '</div></div></div>' +
-          '<div class="card p-3 bg-body-tertiary"><div class="row g-2 small"><div class="col-6"><span class="text-muted">Kode Bukti</span><div class="fw-bold font-monospace">' + esc(res.kode_bukti) + '</div></div><div class="col-6"><span class="text-muted">Status</span><div>' + win.statusBadge(res.status) + '</div></div><div class="col-6"><span class="text-muted">Jenis</span><div class="fw-semibold">' + esc(res.jenis) + '</div></div><div class="col-6"><span class="text-muted">Peminjam</span><div class="fw-semibold">' + esc(res.peminjam) + '</div></div><div class="col-12"><span class="text-muted">Item / Ruang &amp; Jadwal</span><div class="fw-bold">' + esc(res.item) + ' (' + esc(res.jadwal) + ')</div></div></div></div>';
+          '<div class="card p-3 bg-body-tertiary"><div class="row g-2 small">' +
+          '<div class="col-6"><span class="text-muted">Kode Bukti</span><div class="fw-bold font-monospace">' + esc(res.kode_bukti) + '</div></div>' +
+          '<div class="col-6"><span class="text-muted">Status</span><div>' + win.statusBadge(res.status) + '</div></div>' +
+          (res.nomor_surat ? '<div class="col-12"><span class="text-muted">Nomor Surat / Resi</span><div class="fw-bold font-monospace">' + esc(res.nomor_surat) + '</div></div>' : '') +
+          '<div class="col-6"><span class="text-muted">Jenis</span><div class="fw-semibold">' + esc(res.jenis) + '</div></div>' +
+          '<div class="col-6"><span class="text-muted">Peminjam</span><div class="fw-semibold">' + esc(res.peminjam) + '</div></div>' +
+          '<div class="col-12"><span class="text-muted">Item / Ruang &amp; Jadwal</span><div class="fw-bold">' + esc(res.item) + ' (' + esc(res.jadwal) + ')</div></div></div></div>';
         return;
       }
 
       if (res.status === 'VALID') {
         var qrSvg = win.StrukEngine ? win.StrukEngine.makeQrSvg(buildLocalVerifyUrl(res.token)) : '';
         target.innerHTML =
-          '<div class="verify-status-banner valid mb-3"><i class="fas fa-circle-check fa-2x"></i><div><b>E-SERTIFIKAT TERVERIFIKASI RESMI</b><div class="small">Tercatat sah pada database Laboratorium Prodi IPII UIN Antasari · Integritas HMAC Valid.</div></div></div>' +
+          '<div class="verify-status-banner valid mb-3"><i class="fas fa-circle-check fa-2x"></i><div><b>E-SERTIFIKAT TERVERIFIKASI RESMI</b><div class="small">Tercatat sah pada database Laboratorium Prodi IPII UIN Antasari · Integritas Token &amp; HMAC Valid.</div></div></div>' +
           '<div class="card p-3 bg-body-tertiary">' +
             '<div class="row g-3 align-items-center">' +
               '<div class="col-md-8">' +
@@ -492,14 +539,14 @@
                 '<div class="small text-muted">Tema Kegiatan</div><div class="small mb-2">' + esc(res.tema_kegiatan) + '</div>' +
                 '<div class="row g-2 small"><div class="col-6"><span class="text-muted">Tanggal:</span><br><b>' + esc(res.tanggal) + '</b></div><div class="col-6"><span class="text-muted">Nomor Sertifikat:</span><br><code>' + esc(res.nomor_sertifikat) + '</code></div></div>' +
               '</div>' +
-              '<div class="col-md-4 text-center"><div class="struk-qr">' + qrSvg + '</div><div class="small font-monospace text-muted">' + esc(res.token) + '</div></div>' +
+              '<div class="col-md-4 text-center"><div class="struk-qr">' + qrSvg + '</div><div class="small font-monospace fw-bold text-primary mt-1">' + esc(res.token) + '</div></div>' +
             '</div>' +
             (res.izin_unduh_publik && res.pdf_url ? '<div class="mt-3 pt-3 border-top d-flex gap-2 flex-wrap"><a href="' + esc(res.pdf_url) + '" target="_blank" rel="noopener" class="btn btn-uin flex-grow-1"><i class="fas fa-file-pdf me-2"></i>Lihat / Unduh E-Sertifikat (PDF)</a></div>' : '') +
           '</div>';
       } else if (res.status === 'DICABUT') {
-        target.innerHTML = '<div class="verify-status-banner revoked"><i class="fas fa-ban fa-2x"></i><div><b>E-SERTIFIKAT TELAH DICABUT</b><div class="small">Nomor: <code>' + esc(res.nomor_sertifikat) + '</code> · Peserta: <b>' + esc(res.nama_peserta) + '</b><br>Catatan: ' + esc(res.catatan_cabut) + '</div></div></div>';
+        target.innerHTML = '<div class="verify-status-banner revoked"><i class="fas fa-ban fa-2x"></i><div><b>E-SERTIFIKAT TELAH DICABUT</b><div class="small">Token: <code>' + esc(res.token) + '</code> · Nomor: <code>' + esc(res.nomor_sertifikat) + '</code> · Peserta: <b>' + esc(res.nama_peserta) + '</b><br>Catatan: ' + esc(res.catatan_cabut) + '</div></div></div>';
       } else {
-        target.innerHTML = '<div class="verify-status-banner notfound"><i class="fas fa-triangle-exclamation fa-2x"></i><div><b>TOKEN TIDAK DITEMUKAN</b><div class="small">' + esc(res.message || 'Pastikan kode token atau QR sesuai dengan sertifikat resmi SILabIPII.') + '</div></div></div>';
+        target.innerHTML = '<div class="verify-status-banner notfound"><i class="fas fa-triangle-exclamation fa-2x"></i><div><b>TOKEN TIDAK DITEMUKAN</b><div class="small">' + esc(res.message || 'Pastikan Kode Token unik sesuai dengan yang tertera pada E-Sertifikat resmi SILabIPII.') + '</div></div></div>';
       }
     }).catch(function (err) {
       target.innerHTML = '<div class="alert alert-danger small">' + esc(err.message) + '</div>';
@@ -593,14 +640,131 @@
     }).join('') : '<tr><td colspan="' + Math.max(1, d.cols.length) + '" class="text-center text-muted py-4">Tidak ada data pada periode filter ini.</td></tr>';
   };
 
+  var REPORT_META = {
+    PeminjamanLab: {
+      judul: 'LAPORAN PENGGUNAAN & PEMINJAMAN RUANG LABORATORIUM',
+      deskripsi: 'rekapitulasi penggunaan serta peminjaman ruang laboratorium',
+      orient: 'landscape',
+      labels: {
+        nomor_surat: 'Nomor Surat',
+        tanggal: 'Tanggal',
+        jam_mulai: 'Mulai',
+        jam_selesai: 'Selesai',
+        lab_id: 'Ruang Lab',
+        mata_kuliah: 'Mata Kuliah / Acara',
+        nama_peminjam: 'Peminjam',
+        status: 'Status'
+      }
+    },
+    PeminjamanAlat: {
+      judul: 'LAPORAN PEMINJAMAN ALAT INVENTARIS LABORATORIUM',
+      deskripsi: 'rekapitulasi sirkulasi peminjaman dan pengembalian alat laboratorium',
+      orient: 'portrait',
+      labels: {
+        nomor_surat: 'No. Resi',
+        tanggal_pinjam: 'Tgl Pinjam',
+        tanggal_kembali: 'Tenggat',
+        barang_id: 'Nama Alat',
+        jumlah: 'Jml',
+        nama_peminjam: 'Peminjam',
+        status: 'Status'
+      }
+    },
+    PeminjamanKoleksi: {
+      judul: 'LAPORAN PEMINJAMAN BAHAN KOLEKSI LABORATORIUM',
+      deskripsi: 'rekapitulasi sirkulasi peminjaman dan pengembalian koleksi pustaka laboratorium',
+      orient: 'portrait',
+      labels: {
+        nomor_surat: 'No. Resi',
+        tanggal_pinjam: 'Tgl Pinjam',
+        tanggal_kembali: 'Tenggat',
+        koleksi_id: 'Judul Koleksi',
+        jumlah: 'Jml',
+        nama_peminjam: 'Peminjam',
+        status: 'Status'
+      }
+    },
+    PesertaSertifikat: {
+      judul: 'LAPORAN PENERBITAN E-SERTIFIKAT KEGIATAN LABORATORIUM',
+      deskripsi: 'daftar penerbitan serta pengarsipan e-sertifikat resmi terverifikasi',
+      orient: 'landscape',
+      labels: {
+        nama_peserta: 'Nama Peserta',
+        peran_peserta: 'Peran',
+        nomor_sertifikat: 'Nomor Sertifikat',
+        token_validasi: 'Kode Token QR',
+        status_terbit: 'Status',
+        published_at: 'Waktu Terbit'
+      }
+    },
+    KegiatanLab: {
+      judul: 'LAPORAN KEGIATAN PRAKTIKUM LABORATORIUM',
+      deskripsi: 'dokumentasi penyelenggaraan kegiatan praktikum mahasiswa',
+      orient: 'portrait',
+      labels: {
+        tanggal: 'Tanggal',
+        mata_kuliah: 'Mata Kuliah',
+        dosen_asisten: 'Dosen / Asisten',
+        topik_praktikum: 'Topik Praktikum'
+      }
+    }
+  };
+
+  function formatTglIndoClient(dObj) {
+    var bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var d = dObj || new Date();
+    return d.getDate() + ' ' + bln[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function hexToRgbTuple(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '').trim());
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [51, 65, 85];
+  }
+
+  win.previewKopLaporan = function () {
+    var box = document.getElementById('kopPreviewRender');
+    if (!box) return;
+    var s = (win.SilabState && win.SilabState.settings) || {};
+    var getV = function (id, fb) { var el = document.getElementById(id); return (el && el.value.trim()) || fb || ''; };
+    var logo = getV('kopLogoUrl', s.kop_logo_url || '');
+    var b1 = getV('kopBaris1', s.kop_baris1 || 'KEMENTERIAN AGAMA REPUBLIK INDONESIA');
+    var b2 = getV('kopBaris2', s.kop_baris2 || 'UNIVERSITAS ISLAM NEGERI ANTASARI BANJARMASIN');
+    var b3 = getV('kopBaris3', s.kop_baris3 || 'LABORATORIUM PRODI ILMU PERPUSTAKAAN DAN INFORMASI ISLAM');
+    var alm = getV('kopAlamat', s.kop_alamat || 'Jl. A. Yani Km. 4,5 Banjarmasin 70235 · Email: lab.ipii@uin-antasari.ac.id');
+
+    box.innerHTML =
+      '<div class="d-flex align-items-center gap-3">' +
+        (logo ? '<img src="' + esc(logo) + '" style="width:62px;height:62px;object-fit:contain;flex-shrink:0;" alt="Logo Kop" />' : '<div style="width:56px;height:56px;border-radius:10px;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:0.7rem;flex-shrink:0;">LOGO</div>') +
+        '<div class="text-center flex-grow-1" style="line-height:1.3;">' +
+          '<div style="font-size:0.76rem;font-weight:700;letter-spacing:0.03em;">' + esc(b1) + '</div>' +
+          '<div style="font-size:0.9rem;font-weight:800;">' + esc(b2) + '</div>' +
+          '<div style="font-size:0.82rem;font-weight:800;color:#1e293b;">' + esc(b3) + '</div>' +
+          '<div style="font-size:0.7rem;color:#475569;margin-top:3px;">' + esc(alm) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="kop-preview-line"></div>';
+  };
+
   win.exportAnalyticsData = function (format) {
     var d = getFilteredReportRows();
     if (!d.rows.length) { toast('Tidak ada data untuk diunduh pada periode ini.', 'warning'); return; }
     var period = (document.getElementById('filterType') || {}).value || 'bulan';
     var fileBase = 'SILabIPII_' + d.ds + '_' + period + '_' + new Date().toISOString().slice(0, 10);
-    var matrix = [d.cols.map(function (c) { return c.toUpperCase(); })].concat(d.rows.map(function (r) {
-      return d.cols.map(function (c) { return r[c] == null ? '' : String(r[c]); });
-    }));
+    var meta = REPORT_META[d.ds] || { judul: 'LAPORAN ' + d.ds.toUpperCase(), deskripsi: 'rekapitulasi data laboratorium', orient: 'landscape', labels: {} };
+
+    // Tambah kolom nomor_surat secara otomatis bila tersedia di peminjaman
+    var cols = d.cols.slice();
+    if (d.ds.indexOf('Peminjaman') === 0 && cols.indexOf('nomor_surat') === -1) {
+      cols.unshift('nomor_surat');
+    }
+    var headers = ['No.'].concat(cols.map(function (c) { return meta.labels[c] || c.replace(/_/g, ' ').toUpperCase(); }));
+    var bodyRows = d.rows.map(function (r, idx) {
+      return [String(idx + 1)].concat(cols.map(function (c) {
+        if (c === 'nomor_surat') return String(r.nomor_surat || r.kode_bukti || '-');
+        return r[c] == null || r[c] === '' ? '-' : String(r[c]);
+      }));
+    });
+    var matrix = [headers].concat(bodyRows);
 
     if (format === 'xlsx' && win.XLSX) {
       var ws = win.XLSX.utils.aoa_to_sheet(matrix);
@@ -614,30 +778,343 @@
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileBase + '.csv'; a.click();
       toast('Laporan CSV berhasil diunduh!');
     } else if (format === 'pdf' && win.jspdf && win.jspdf.jsPDF) {
-      var doc = new win.jspdf.jsPDF({ orientation: 'landscape' });
-      doc.setFontSize(14); doc.text('Laporan ' + d.ds + ' — SILabIPII Prodi IPII UIN Antasari', 14, 15);
-      doc.setFontSize(9); doc.text('Periode: ' + ((ModState.analyticsData && ModState.analyticsData.range) ? (ModState.analyticsData.range.start + ' s/d ' + ModState.analyticsData.range.end) : period), 14, 21);
-      doc.autoTable({ head: [matrix[0]], body: matrix.slice(1), startY: 26, styles: { fontSize: 8 } });
-      doc.save(fileBase + '.pdf');
-      toast('Laporan PDF berhasil diunduh!');
+      // Item #14: Laporan PDF Dokumen Formal ber-Kop Surat Kustom & Blok Tanda Tangan
+      var s = (win.SilabState && win.SilabState.settings) || {};
+      var kopLogoUrl = s.kop_logo_url || '';
+      var logoPromise = kopLogoUrl
+        ? Q('web.imageDataUrl', { urlOrId: kopLogoUrl }).then(function (r) { return (r && r.dataUrl) || ''; }).catch(function () { return ''; })
+        : Promise.resolve('');
+
+      toast('Menyusun dokumen laporan PDF resmi ber-Kop Surat...', 'info');
+      logoPromise.then(function (logoDataUrl) {
+        var doc = new win.jspdf.jsPDF({ orientation: meta.orient || 'landscape', unit: 'mm', format: 'a4' });
+        var pageW = doc.internal.pageSize.getWidth();
+        var pageH = doc.internal.pageSize.getHeight();
+        var mX = 16;
+
+        var kop1 = s.kop_baris1 || 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
+        var kop2 = s.kop_baris2 || 'UNIVERSITAS ISLAM NEGERI ANTASARI BANJARMASIN';
+        var kop3 = s.kop_baris3 || 'LABORATORIUM PRODI ILMU PERPUSTAKAAN DAN INFORMASI ISLAM';
+        var kopAlm = s.kop_alamat || 'Jl. A. Yani Km. 4,5 Banjarmasin 70235 · Email: lab.ipii@uin-antasari.ac.id';
+
+        // 1. KOP SURAT RESMI
+        var hasLogo = false;
+        if (logoDataUrl && logoDataUrl.indexOf('data:image/') === 0) {
+          try {
+            var fmt = logoDataUrl.indexOf('image/jpeg') !== -1 ? 'JPEG' : 'PNG';
+            doc.addImage(logoDataUrl, fmt, mX, 11, 20, 20);
+            hasLogo = true;
+          } catch (e) {}
+        }
+        var centerX = hasLogo ? (mX + 22 + (pageW - mX * 2 - 22) / 2) : (pageW / 2);
+        var maxHeaderW = hasLogo ? (pageW - mX * 2 - 26) : (pageW - mX * 2);
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('times', 'bold');
+        doc.setFontSize(11);
+        doc.text(kop1, centerX, 15.5, { align: 'center', maxWidth: maxHeaderW });
+        doc.setFontSize(12.5);
+        doc.text(kop2, centerX, 21, { align: 'center', maxWidth: maxHeaderW });
+        doc.setFontSize(11.5);
+        doc.text(kop3, centerX, 26.2, { align: 'center', maxWidth: maxHeaderW });
+        doc.setFont('times', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(kopAlm, centerX, 30.8, { align: 'center', maxWidth: maxHeaderW });
+
+        // Garis ganda Kop Surat (tebal + tipis)
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.9);
+        doc.line(mX, 34, pageW - mX, 34);
+        doc.setLineWidth(0.3);
+        doc.line(mX, 35.3, pageW - mX, 35.3);
+
+        // 2. JUDUL DOKUMEN & NARASI PENGANTAR FORMAL
+        var rangeText = (ModState.analyticsData && ModState.analyticsData.range)
+          ? (ModState.analyticsData.range.start + ' s/d ' + ModState.analyticsData.range.end)
+          : period;
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('times', 'bold');
+        doc.setFontSize(12);
+        doc.text(meta.judul, pageW / 2, 43, { align: 'center' });
+        var titleW = Math.min(pageW - mX * 2, doc.getTextWidth(meta.judul));
+        doc.setLineWidth(0.35);
+        doc.line((pageW - titleW) / 2, 44.3, (pageW + titleW) / 2, 44.3);
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10);
+        doc.text('Periode Pelaporan  : ' + rangeText, mX, 51);
+        doc.text('Tanggal Cetak       : ' + formatTglIndoClient(new Date()), mX, 56);
+        doc.text('Jumlah Catatan      : ' + d.rows.length + ' entri resmi', mX, 61);
+
+        var intro = 'Berikut disampaikan dokumen ' + meta.deskripsi + ' pada ' + (s.judul || 'Laboratorium Prodi IPII UIN Antasari') + ' untuk periode ' + rangeText + ' sebagaimana tercatat dalam sistem informasi laboratorium:';
+        var introLines = doc.splitTextToSize(intro, pageW - mX * 2);
+        doc.text(introLines, mX, 68);
+        var startTableY = 68 + introLines.length * 4.8 + 2;
+
+        // 3. TABEL DOKUMEN FORMAL (RAPI, BUKAN DUMP EXCEL)
+        var headColor = hexToRgbTuple(s.primary_color || '#334155');
+        doc.autoTable({
+          head: [headers],
+          body: bodyRows,
+          startY: startTableY,
+          margin: { left: mX, right: mX, bottom: 20 },
+          theme: 'grid',
+          styles: {
+            font: 'times',
+            fontSize: 9,
+            cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
+            textColor: [15, 23, 42],
+            lineColor: [203, 213, 225],
+            lineWidth: 0.2,
+            overflow: 'linebreak',
+            valign: 'middle'
+          },
+          headStyles: {
+            fillColor: headColor,
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center',
+            cellPadding: { top: 3.2, right: 3, bottom: 3.2, left: 3 }
+          },
+          alternateRowStyles: { fillColor: [248, 250, 252] },
+          columnStyles: { 0: { halign: 'center', cellWidth: 10 } },
+          didDrawPage: function () {
+            doc.setFont('times', 'italic');
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text('Dokumen Resmi — Dicetak melalui ' + (s.judul || 'SILabIPII'), mX, pageH - 9);
+          }
+        });
+
+        // 4. BLOK TANDA TANGAN PEJABAT (KANAN BAWAH)
+        var finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 12 : startTableY + 20;
+        if (finalY + 42 > pageH - 12) {
+          doc.addPage();
+          finalY = 24;
+        }
+        var sigX = pageW - mX - 72;
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Banjarmasin, ' + formatTglIndoClient(new Date()), sigX, finalY);
+        doc.text(s.kop_ttd_jabatan || 'Kepala Laboratorium Prodi IPII', sigX, finalY + 5.5);
+
+        doc.setFont('times', 'bold');
+        var ttdNama = s.kop_ttd_nama || 'Kepala Laboratorium';
+        doc.text(ttdNama, sigX, finalY + 27);
+        var nmW = doc.getTextWidth(ttdNama);
+        doc.setLineWidth(0.3);
+        doc.line(sigX, finalY + 28, sigX + nmW, finalY + 28);
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(9.5);
+        doc.text(s.kop_ttd_nip || 'NIP. -', sigX, finalY + 33);
+
+        // Penomoran halaman seluruh lembar
+        var totalPages = doc.internal.getNumberOfPages();
+        for (var p = 1; p <= totalPages; p++) {
+          doc.setPage(p);
+          doc.setFont('times', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text('Halaman ' + p + ' dari ' + totalPages, pageW - mX, pageH - 9, { align: 'right' });
+        }
+
+        doc.save(fileBase + '.pdf');
+        toast('Laporan PDF resmi ber-Kop Surat berhasil diunduh!');
+      });
     }
   };
 
   // =========================================================================
-  // 4. CETAK STRUK BUKTI PEMINJAMAN THERMAL 58/80mm (gas-struk-resi-printer)
+  // 4. BUKTI PENGAJUAN & PEMINJAMAN MODERN + PDF + STRUK THERMAL 58/80mm
   // =========================================================================
+
+  function renderModernVoucherHtml(res) {
+    var ds = res.dataStruk || {};
+    var meta = res.meta || {};
+    var item0 = (ds.ITEM && ds.ITEM[0]) || { NAMA: meta.item || '-', DETAIL: '-', QTY: '-' };
+    var qrSvg = win.StrukEngine ? win.StrukEngine.makeQrSvg(res.url_verifikasi || '') : '';
+    var st = String(ds.STATUS || 'Pending');
+    var stBg = (st === 'Approved' || st === 'Dipinjam' || st === 'Kembali')
+      ? 'background:rgba(16,185,129,0.22);color:#ecfdf5;border:1px solid rgba(255,255,255,0.4);'
+      : (st === 'Rejected'
+        ? 'background:rgba(239,68,68,0.25);color:#fef2f2;border:1px solid rgba(255,255,255,0.4);'
+        : 'background:rgba(245,158,11,0.25);color:#fffbeb;border:1px solid rgba(255,255,255,0.4);');
+
+    return '<div class="voucher-card">' +
+      '<div class="voucher-header">' +
+        '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">' +
+          '<div>' +
+            '<div class="voucher-org">' + esc(meta.institusi || ds.TOKO_NAMA || 'LABORATORIUM PRODI IPII UIN ANTASARI') + '</div>' +
+            '<h5 class="fw-bold mb-1 mt-1"><i class="fas fa-ticket-alt me-2"></i>Bukti Resmi ' + esc(ds.JENIS || 'Peminjaman') + '</h5>' +
+            '<div class="small font-monospace opacity-90">No. Surat/Resi: <b>' + esc(res.nomor_surat || ds.NOMOR_SURAT || res.kode_bukti) + '</b></div>' +
+          '</div>' +
+          '<span class="badge rounded-pill px-3 py-2 fw-bold" style="' + stBg + '">' + esc(st.toUpperCase()) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="p-3 p-sm-4">' +
+        '<div class="row g-2 mb-3">' +
+          '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Nama Peminjam</div><div class="voucher-meta-val">' + esc(ds.PEMINJAM || '-') + '</div></div></div>' +
+          '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Kode Bukti Unik</div><div class="voucher-meta-val font-monospace text-primary">' + esc(res.kode_bukti || '-') + '</div></div></div>' +
+          '<div class="col-sm-8"><div class="voucher-meta-tile"><div class="voucher-meta-label">Fasilitas / Item Dipinjam</div><div class="voucher-meta-val">' + esc(item0.NAMA) + '</div><div class="small text-muted">' + esc(item0.DETAIL) + '</div></div></div>' +
+          '<div class="col-sm-4"><div class="voucher-meta-tile"><div class="voucher-meta-label">Volume / Kuantitas</div><div class="voucher-meta-val">' + esc(item0.QTY) + '</div></div></div>' +
+          '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Tanggal Penggunaan / Pinjam</div><div class="voucher-meta-val">' + esc(ds.TANGGAL || '-') + '</div></div></div>' +
+          '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Batas / Tenggat Kembali</div><div class="voucher-meta-val text-danger">' + esc(ds.TENGGAT || '-') + '</div></div></div>' +
+          (meta.dosen_asisten && meta.dosen_asisten !== '-' ? '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Dosen / Pengampu</div><div class="voucher-meta-val">' + esc(meta.dosen_asisten) + '</div></div></div>' : '') +
+          (meta.tujuan && meta.tujuan !== '-' ? '<div class="col-sm-6"><div class="voucher-meta-tile"><div class="voucher-meta-label">Keperluan / Tujuan</div><div class="voucher-meta-val">' + esc(meta.tujuan) + '</div></div></div>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="voucher-divider"></div>' +
+      '<div class="p-3 p-sm-4 d-flex align-items-center justify-content-between gap-3 flex-wrap">' +
+        '<div class="flex-grow-1" style="min-width:180px;">' +
+          '<div class="fw-bold small mb-1"><i class="fas fa-shield-check text-success me-1"></i>Terverifikasi Digital (HMAC-SHA256)</div>' +
+          '<div class="small text-muted">Tunjukkan kartu bukti ini kepada petugas/pengelola laboratorium saat serah terima kunci, alat, atau koleksi. Pindai QR di samping untuk cek keaslian dokumen.</div>' +
+        '</div>' +
+        '<div class="text-center p-2 bg-white rounded-3 border" style="min-width:116px;">' +
+          '<div style="width:96px;height:96px;margin:0 auto;">' + qrSvg + '</div>' +
+          '<div class="font-monospace mt-1" style="font-size:0.65rem;color:#334155;">' + esc(res.kode_bukti || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function makeQrPngDataUrl(text, sizePx) {
+    if (!win.qrcode || !text) return '';
+    try {
+      var qr = win.qrcode(0, 'M');
+      qr.addData(String(text));
+      qr.make();
+      var n = qr.getModuleCount();
+      var px = sizePx || 240;
+      var cell = Math.max(2, Math.floor(px / (n + 4)));
+      var dim = cell * (n + 4);
+      var canvas = document.createElement('canvas');
+      canvas.width = dim;
+      canvas.height = dim;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, dim, dim);
+      ctx.fillStyle = '#0f172a';
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect((c + 2) * cell, (r + 2) * cell, cell, cell);
+        }
+      }
+      return canvas.toDataURL('image/png');
+    } catch (e) {
+      return '';
+    }
+  }
 
   win.openBuktiStruk = function (sheet, id) {
     M('bukti.payload', { sheet: sheet, id: id }).then(function (res) {
       var tpls = (win.SilabState.bootData && win.SilabState.bootData.strukTemplates) || [];
       var activeTpl = tpls[0] || { lebar_mm: 58, isi: win.StrukEngine.DEFAULT_TPL };
       ModState.strukTemplateActive = activeTpl;
+      ModState.currentBuktiPayload = res;
       ModState.currentStrukData = res.dataStruk;
       ModState.currentBuktiUrl = res.url_verifikasi;
       ModState.currentStrukOps = win.StrukEngine.parseLines(activeTpl.isi, res.dataStruk, activeTpl.lebar_mm);
-      document.getElementById('strukModalStage').innerHTML = win.StrukEngine.renderHtml(ModState.currentStrukOps, activeTpl.lebar_mm);
+
+      var modStage = document.getElementById('voucherModernStage');
+      if (modStage) modStage.innerHTML = renderModernVoucherHtml(res);
+      var thStage = document.getElementById('strukModalStage');
+      if (thStage) thStage.innerHTML = win.StrukEngine.renderHtml(ModState.currentStrukOps, activeTpl.lebar_mm);
+
+      // Pastikan tab Kartu Bukti Modern aktif saat dibuka
+      var firstTab = document.querySelector('#modalStrukPreview [data-bs-target="#tabBuktiModern"]');
+      if (firstTab && win.bootstrap && win.bootstrap.Tab) {
+        win.bootstrap.Tab.getOrCreateInstance(firstTab).show();
+      }
       win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalStrukPreview')).show();
     }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+  };
+
+  win.downloadBuktiPdfUI = function () {
+    var res = ModState.currentBuktiPayload;
+    if (!res || !win.jspdf || !win.jspdf.jsPDF) {
+      toast('Data bukti belum siap untuk diunduh.', 'warning');
+      return;
+    }
+    var ds = res.dataStruk || {};
+    var meta = res.meta || {};
+    var item0 = (ds.ITEM && ds.ITEM[0]) || { NAMA: meta.item || '-', DETAIL: '-', QTY: '-' };
+    var doc = new win.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+    var w = doc.internal.pageSize.getWidth();
+    var h = doc.internal.pageSize.getHeight();
+    var rgb = hexToRgbTuple(meta.primaryColor || ((win.SilabState.settings && win.SilabState.settings.primary_color) || '#6c5ce7'));
+
+    // Header Banner Berwarna
+    doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+    doc.roundedRect(10, 10, w - 20, 28, 4, 4, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.text(String(meta.institusi || 'LABORATORIUM PRODI IPII UIN ANTASARI').toUpperCase(), 16, 17);
+    doc.setFontSize(14);
+    doc.text('BUKTI RESMI ' + String(ds.JENIS || 'PEMINJAMAN').toUpperCase(), 16, 25);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text('Nomor Surat / Resi: ' + String(res.nomor_surat || res.kode_bukti), 16, 32);
+
+    // Status Pill di Kanan Header
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(w - 50, 17, 34, 10, 3, 3, 'F');
+    doc.setTextColor(rgb[0], rgb[1], rgb[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(String(ds.STATUS || 'PENDING').toUpperCase(), w - 33, 23.5, { align: 'center' });
+
+    // Tabel Informasi Utama (Kiri) + QR Code (Kanan)
+    var rows = [
+      ['Kode Bukti Unik', String(res.kode_bukti || '-')],
+      ['Nama Peminjam', String(ds.PEMINJAM || '-')],
+      ['Fasilitas / Item', String(item0.NAMA || '-')],
+      ['Rincian / Kuantitas', String(item0.DETAIL || '-') + ' (' + String(item0.QTY || '-') + ')'],
+      ['Tanggal Penggunaan', String(ds.TANGGAL || '-')],
+      ['Batas / Tenggat', String(ds.TENGGAT || '-')]
+    ];
+    if (meta.dosen_asisten && meta.dosen_asisten !== '-') rows.push(['Dosen / Pengampu', String(meta.dosen_asisten)]);
+    if (meta.tujuan && meta.tujuan !== '-') rows.push(['Tujuan / Catatan', String(meta.tujuan)]);
+
+    doc.autoTable({
+      body: rows,
+      startY: 44,
+      margin: { left: 10, right: 56 },
+      theme: 'striped',
+      styles: { fontSize: 9, cellPadding: 2.5, textColor: [15, 23, 42] },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 40, textColor: [71, 85, 105] } }
+    });
+
+    // Kotak QR Verifikasi (Kanan)
+    var qrPng = makeQrPngDataUrl(res.url_verifikasi, 260);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(w - 49, 44, 39, 52, 3, 3, 'S');
+    if (qrPng) {
+      doc.addImage(qrPng, 'PNG', w - 45.5, 47, 32, 32);
+    }
+    doc.setTextColor(51, 65, 85);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.text('PINDAI VERIFIKASI QR', w - 29.5, 84, { align: 'center' });
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(7);
+    doc.text(String(res.kode_bukti || ''), w - 29.5, 90, { align: 'center' });
+
+    // Footer
+    doc.setDrawColor(226, 232, 240);
+    doc.line(10, h - 16, w - 10, h - 16);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Dokumen elektronik sah ber-tanda tangan digital HMAC-SHA256 · Dicetak ' + formatTglIndoClient(new Date()), 10, h - 10);
+    doc.text('Verifikasi: ' + String(res.url_verifikasi || '').slice(0, 62), w - 10, h - 10, { align: 'right' });
+
+    doc.save('Bukti_' + String(res.kode_bukti || 'SILabIPII') + '.pdf');
+    toast('Kartu Bukti Resmi (PDF) berhasil diunduh!');
   };
 
   win.printStrukBrowserUI = function () {
@@ -806,5 +1283,663 @@
         return '<tr><td class="small">' + esc(r.timestamp) + '</td><td class="small fw-semibold">' + esc(r.username) + '</td><td><span class="badge rounded-pill ' + (isAlert ? 'pill-revoked' : 'pill-inuse') + '">' + esc(r.action) + '</span></td><td class="small text-muted">' + esc(r.detail) + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada catatan audit.</td></tr>';
     });
+  };
+
+  // =========================================================================
+  // 7. ARSIP E-SERTIFIKAT LAMPAU PRODI IPII (ITEM #5)
+  // =========================================================================
+
+  function parseSpreadsheetFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!win.XLSX) { reject(new Error('Library SheetJS (XLSX) belum dimuat.')); return; }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          var wb = win.XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          var firstSheet = wb.SheetNames[0];
+          var json = win.XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+          resolve(json || []);
+        } catch (err) { reject(err); }
+      };
+      reader.onerror = function () { reject(new Error('Gagal membaca file berkas.')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function normRowKeys(obj) {
+    var out = {};
+    Object.keys(obj || {}).forEach(function (k) {
+      var nk = String(k || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      out[nk] = String(obj[k] == null ? '' : obj[k]).trim();
+    });
+    return out;
+  }
+
+  win.openModalCertLegacy = function () {
+    var f = document.getElementById('formCertLegacy');
+    if (f) f.reset();
+    var bf = document.getElementById('legBulkFile'); if (bf) bf.value = '';
+    var bp = document.getElementById('legBulkPreview'); if (bp) bp.innerHTML = '';
+    var btn = document.getElementById('btnLegacyBulkSave'); if (btn) btn.disabled = true;
+    ModState.legacyBulkRows = [];
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCertLegacy')).show();
+  };
+
+  win.saveCertLegacySingleUI = function () {
+    var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var payload = {
+      nama_kegiatan: val('legKegiatan'),
+      tanggal: val('legTanggal'),
+      tema_kegiatan: val('legTema') || '-',
+      nama_peserta: val('legPeserta'),
+      identitas_nim_nip: val('legNim'),
+      peran_peserta: val('legPeran') || 'Peserta',
+      nomor_sertifikat: val('legNomor'),
+      email: val('legEmail'),
+      pdf_url: val('legPdfUrl')
+    };
+    var fileInp = document.getElementById('legPdfFile');
+    var pdfFile = fileInp && fileInp.files && fileInp.files[0];
+
+    var submitNow = function (pdfDataUrl) {
+      if (pdfDataUrl) payload.pdfDataUrl = pdfDataUrl;
+      toast('Mendaftarkan arsip E-Sertifikat Prodi IPII...', 'info');
+      M('cert.registerLegacy', payload, { sesudah: [['cert.events', {}]] }).then(function (res) {
+        win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCertLegacy')).hide();
+        var tk = (res.tokens && res.tokens[0]) || {};
+        Swal.fire({
+          icon: 'success',
+          title: 'Arsip E-Sertifikat Terdaftar!',
+          html: '<div class="text-start small">' + esc(res.message) +
+            (tk.token ? '<div class="mt-2 p-2 rounded bg-light border"><b>Kode Token Verifikasi QR:</b><br><code class="fs-6">' + esc(tk.token) + '</code></div>' : '') + '</div>',
+          confirmButtonText: 'Tutup'
+        });
+        win.loadCertEvents(false);
+      }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+    };
+
+    if (pdfFile) {
+      if (pdfFile.size > 4.5 * 1024 * 1024) {
+        toast('Ukuran PDF maksimal 4,5 MB.', 'warning');
+        return;
+      }
+      var r = new FileReader();
+      r.onload = function (ev) { submitNow(ev.target.result); };
+      r.onerror = function () { toast('Gagal membaca berkas PDF.', 'error'); };
+      r.readAsDataURL(pdfFile);
+    } else {
+      submitNow('');
+    }
+  };
+
+  win.previewLegacyBulkFile = function (input) {
+    var file = input.files && input.files[0];
+    var box = document.getElementById('legBulkPreview');
+    var btn = document.getElementById('btnLegacyBulkSave');
+    ModState.legacyBulkRows = [];
+    if (btn) btn.disabled = true;
+    if (!file) { if (box) box.innerHTML = ''; return; }
+
+    parseSpreadsheetFile(file).then(function (rows) {
+      var mapped = rows.map(function (raw) {
+        var r = normRowKeys(raw);
+        return {
+          nama_kegiatan: r.nama_kegiatan || r.kegiatan || '',
+          tanggal: r.tanggal || r.tgl || '',
+          tema_kegiatan: r.tema_kegiatan || r.tema || '-',
+          nama_peserta: r.nama_peserta || r.nama || r.peserta || '',
+          identitas_nim_nip: r.nim || r.identitas_nim_nip || r.nip || '',
+          peran_peserta: r.peran || r.peran_peserta || 'Peserta',
+          nomor_sertifikat: r.nomor_sertifikat || r.nomor || '-',
+          email: r.email || '',
+          pdf_url: r.pdf_url || r.link_pdf || r.url || '',
+          token_validasi: r.token_validasi || r.token || ''
+        };
+      }).filter(function (x) { return x.nama_peserta && x.nama_kegiatan; });
+
+      ModState.legacyBulkRows = mapped;
+      if (!mapped.length) {
+        box.innerHTML = '<div class="alert alert-warning py-2 mb-0">Tidak ditemukan baris valid. Pastikan terdapat kolom <code>nama_kegiatan</code> dan <code>nama_peserta</code>.</div>';
+        return;
+      }
+      var sample = mapped.slice(0, 8).map(function (x) {
+        return '<tr><td>' + esc(x.nama_kegiatan) + '</td><td>' + esc(x.nama_peserta) + '</td><td><code>' + esc(x.nomor_sertifikat) + '</code></td><td>' + esc(x.tanggal) + '</td></tr>';
+      }).join('');
+      box.innerHTML = '<div class="alert alert-success py-2 mb-2">Terdeteksi <b>' + mapped.length + ' arsip sertifikat</b> siap didaftarkan (menampilkan maks. 8 baris pertama):</div>' +
+        '<div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead><tr><th>Kegiatan</th><th>Peserta</th><th>Nomor Sertifikat</th><th>Tanggal</th></tr></thead><tbody>' + sample + '</tbody></table></div>';
+      if (btn) btn.disabled = false;
+    }).catch(function (err) {
+      box.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + esc(err.message) + '</div>';
+    });
+  };
+
+  win.submitLegacyBulkUI = function () {
+    if (!ModState.legacyBulkRows.length) return;
+    toast('Menyimpan ' + ModState.legacyBulkRows.length + ' arsip E-Sertifikat...', 'info');
+    M('cert.registerLegacy', { records: ModState.legacyBulkRows }, { sesudah: [['cert.events', {}]] }).then(function (res) {
+      win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCertLegacy')).hide();
+      Swal.fire('Impor Arsip Selesai', res.message, 'success');
+      win.loadCertEvents(false);
+    }).catch(function (err) { Swal.fire('Gagal Impor Arsip', err.message, 'error'); });
+  };
+
+  // =========================================================================
+  // 8. KLASIFIKASI PENOMORAN BAKU (ITEM #3)
+  // =========================================================================
+
+  win.loadKlasifikasiUI = function (force) {
+    Q('klasifikasi.list', {}, { paksa: !!force }).then(function (rows) {
+      ModState.klasifikasiList = rows || [];
+      if (win.SilabState) {
+        win.SilabState.cacheLists.KlasifikasiNomor = ModState.klasifikasiList;
+        if (win.SilabState.bootData) win.SilabState.bootData.klasifikasi = ModState.klasifikasiList.filter(function (k) { return String(k.aktif || 'YA') !== 'TIDAK'; });
+      }
+      var tb = document.getElementById('tblKlasifikasi');
+      if (!tb) return;
+      tb.innerHTML = ModState.klasifikasiList.length ? ModState.klasifikasiList.map(function (k) {
+        return '<tr>' +
+          '<td><code class="fw-bold">' + esc(k.kode_klasifikasi) + '</code></td>' +
+          '<td><b>' + esc(k.nama_klasifikasi) + '</b></td>' +
+          '<td><span class="badge rounded-pill pill-inuse">' + esc(k.jenis_dokumen) + '</span></td>' +
+          '<td class="small font-monospace">' + esc(k.format_pola) + '</td>' +
+          '<td>' + esc(k.urut_terakhir || 0) + '</td>' +
+          '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="openModalKlasifikasi(\'' + esc(k.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteKlasifikasiUI(\'' + esc(k.id) + '\')"><i class="fas fa-trash"></i></button></td>' +
+        '</tr>';
+      }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada klasifikasi penomoran.</td></tr>';
+    }).catch(function (err) { toast(err.message, 'error'); });
+  };
+
+  win.openModalKlasifikasi = function (id) {
+    var f = document.getElementById('formKlasifikasi');
+    if (f) f.reset();
+    document.getElementById('klsId').value = '';
+    if (id) {
+      var found = (ModState.klasifikasiList || []).find(function (k) { return String(k.id) === String(id); });
+      if (found) {
+        document.getElementById('klsId').value = found.id;
+        document.getElementById('klsKode').value = found.kode_klasifikasi || '';
+        document.getElementById('klsNama').value = found.nama_klasifikasi || '';
+        document.getElementById('klsJenis').value = found.jenis_dokumen || 'SERTIFIKAT';
+        document.getElementById('klsPola').value = found.format_pola || '';
+        document.getElementById('klsUrut').value = found.urut_terakhir || 0;
+      }
+    }
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKlasifikasi')).show();
+  };
+
+  win.saveKlasifikasiUI = function () {
+    var val = function (id) { return (document.getElementById(id) || {}).value.trim(); };
+    M('klasifikasi.save', {
+      id: val('klsId'),
+      kode_klasifikasi: val('klsKode'),
+      nama_klasifikasi: val('klsNama'),
+      jenis_dokumen: val('klsJenis'),
+      format_pola: val('klsPola'),
+      urut_terakhir: val('klsUrut')
+    }, { sesudah: [['klasifikasi.list', {}]] }).then(function (res) {
+      win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKlasifikasi')).hide();
+      toast(res.message);
+      win.loadKlasifikasiUI(false);
+    }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+  };
+
+  win.deleteKlasifikasiUI = function (id) {
+    Swal.fire({ title: 'Hapus Klasifikasi?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus' })
+      .then(function (r) {
+        if (!r.isConfirmed) return;
+        M('klasifikasi.delete', { id: id }, { sesudah: [['klasifikasi.list', {}]] }).then(function (res) {
+          toast(res.message);
+          win.loadKlasifikasiUI(false);
+        }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+      });
+  };
+
+  // =========================================================================
+  // 9. IMPOR PENGGUNA MASSAL CSV/EXCEL & TEMPLATE EXCEL (ITEM #8)
+  // =========================================================================
+
+  win.downloadTemplateExcel = function (kind) {
+    if (!win.XLSX) { toast('Library Excel belum siap.', 'warning'); return; }
+    var aoa = [];
+    var fname = 'Template_SILabIPII.xlsx';
+    if (kind === 'users') {
+      fname = 'Template_Impor_Pengguna_SILabIPII.xlsx';
+      aoa = [
+        ['username', 'fullname', 'role', 'email', 'no_wa', 'password'],
+        ['220104010001', 'Ahmad Fauzi', 'Mahasiswa', 'ahmad.fauzi@mhs.uin-antasari.ac.id', '081234567890', ''],
+        ['198501012015031001', 'Dr. Siti Rahmah, M.IP', 'Dosen', 'siti.rahmah@uin-antasari.ac.id', '081345678901', '']
+      ];
+    } else if (kind === 'legacy_cert') {
+      fname = 'Template_Arsip_ESertifikat_Prodi_IPII.xlsx';
+      aoa = [
+        ['nama_kegiatan', 'tanggal', 'tema_kegiatan', 'nama_peserta', 'nim', 'peran', 'nomor_sertifikat', 'email', 'pdf_url'],
+        ['Workshop Otomasi Perpustakaan SLiMS', '2025-10-15', 'Penguatan Kompetensi Pustakawan Digital', 'Ahmad Fauzi', '220104010001', 'Peserta', '001/Un.14/III.5/PP.00.9/X/2025', 'ahmad@mhs.uin-antasari.ac.id', '']
+      ];
+    }
+    var ws = win.XLSX.utils.aoa_to_sheet(aoa);
+    var wb = win.XLSX.utils.book_new();
+    win.XLSX.utils.book_append_sheet(wb, ws, 'Template');
+    win.XLSX.writeFile(wb, fname);
+    toast('Template Excel berhasil diunduh!');
+  };
+
+  win.openModalUserImport = function () {
+    var f = document.getElementById('userImportFile'); if (f) f.value = '';
+    var p = document.getElementById('userImportPreview'); if (p) p.innerHTML = '';
+    var btn = document.getElementById('btnRunUserImport'); if (btn) btn.disabled = true;
+    ModState.userImportRows = [];
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUserImport')).show();
+  };
+
+  win.previewUserImportFile = function (input) {
+    var file = input.files && input.files[0];
+    var box = document.getElementById('userImportPreview');
+    var btn = document.getElementById('btnRunUserImport');
+    ModState.userImportRows = [];
+    if (btn) btn.disabled = true;
+    if (!file) { if (box) box.innerHTML = ''; return; }
+
+    parseSpreadsheetFile(file).then(function (rows) {
+      var mapped = rows.map(function (raw) {
+        var r = normRowKeys(raw);
+        return {
+          username: r.username || r.nim || r.nip || r.nim_nip || '',
+          fullname: r.fullname || r.nama_lengkap || r.nama || '',
+          role: r.role || r.peran || 'Mahasiswa',
+          email: r.email || '',
+          no_wa: r.no_wa || r.wa || r.hp || r.telepon || '',
+          password: r.password || r.sandi || ''
+        };
+      }).filter(function (x) { return x.username; });
+
+      ModState.userImportRows = mapped;
+      if (!mapped.length) {
+        box.innerHTML = '<div class="alert alert-warning py-2 mb-0">Tidak ditemukan baris user valid. Pastikan ada kolom <code>username</code> atau <code>nim</code>.</div>';
+        return;
+      }
+      var previewHtml = mapped.slice(0, 10).map(function (u) {
+        return '<tr><td><code>' + esc(u.username) + '</code></td><td>' + esc(u.fullname || u.username) + '</td><td>' + esc(u.role) + '</td><td>' + esc(u.email || '-') + '</td></tr>';
+      }).join('');
+      box.innerHTML = '<div class="alert alert-success py-2 mb-2">Ditemukan <b>' + mapped.length + ' pengguna</b> siap diimpor (menampilkan maks. 10 baris pertama):</div>' +
+        '<div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead><tr><th>Username</th><th>Nama Lengkap</th><th>Role</th><th>Email</th></tr></thead><tbody>' + previewHtml + '</tbody></table></div>';
+      if (btn) btn.disabled = false;
+    }).catch(function (err) {
+      box.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + esc(err.message) + '</div>';
+    });
+  };
+
+  win.submitUserBulkImportUI = function () {
+    if (!ModState.userImportRows.length) return;
+    var defPass = (document.getElementById('userImportDefaultPass') || {}).value.trim() || 'MhsIPII2026!';
+    var overwrite = !!(document.getElementById('userImportOverwrite') || {}).checked;
+    toast('Mengimpor ' + ModState.userImportRows.length + ' pengguna ke database...', 'info');
+    M('users.bulkImport', {
+      users: ModState.userImportRows,
+      defaultPassword: defPass,
+      updateExisting: overwrite
+    }, { sesudah: [['data.list', { sheet: 'Users' }]] }).then(function (res) {
+      win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUserImport')).hide();
+      Swal.fire('Impor Pengguna Selesai', res.message, 'success');
+      if (win.showPage) win.showPage('users', null, false);
+    }).catch(function (err) { Swal.fire('Gagal Impor', err.message, 'error'); });
+  };
+
+  // =========================================================================
+  // 10. UNGGAH MEDIA UMUM, COVER, FOTO KERUSAKAN, BARCODE & PREVIEW (ITEMS #7, #10-#15)
+  // =========================================================================
+
+  win.triggerMediaUpload = function (kategori, targetInputId, previewImgId, switchLogoType, afterCb) {
+    var inp = document.getElementById('universalMediaFileInput');
+    if (!inp) return;
+    inp.value = '';
+    inp.onchange = function () {
+      var file = inp.files && inp.files[0];
+      if (!file) return;
+      toast('Mengunggah gambar ke Google Drive...', 'info');
+      var isRawIcon = (file.type === 'image/x-icon' || file.type === 'image/vnd.microsoft.icon' || file.type === 'image/svg+xml');
+      var prep = isRawIcon
+        ? new Promise(function (resolve, reject) {
+            var rd = new FileReader();
+            rd.onload = function (ev) { resolve(ev.target.result); };
+            rd.onerror = reject;
+            rd.readAsDataURL(file);
+          })
+        : compressImageFile(file, (kategori === 'portal_banner' || kategori === 'portal_bg' || kategori === 'lab_foto') ? 1400 : 900, 0.85);
+
+      prep.then(function (dataUrl) {
+        return M('web.uploadAsset', { kategori: kategori, fileName: file.name, dataUrl: dataUrl });
+      }).then(function (res) {
+        if (targetInputId) {
+          var tEl = document.getElementById(targetInputId);
+          if (tEl) tEl.value = res.thumbnailUrl;
+        }
+        if (previewImgId) {
+          var pEl = document.getElementById(previewImgId);
+          if (pEl) { pEl.src = res.thumbnailUrl; pEl.classList.remove('d-none'); }
+        }
+        if (switchLogoType) {
+          var lt = document.getElementById('settingLogoType');
+          if (lt) lt.value = 'image';
+        }
+        if (typeof afterCb === 'function') afterCb(res);
+        toast('Gambar berhasil diunggah!');
+      }).catch(function (err) {
+        Swal.fire('Gagal Unggah Gambar', err.message, 'error');
+      }).finally(function () {
+        inp.value = '';
+      });
+    };
+    inp.click();
+  };
+
+  win.toggleDamageFields = function (kind) {
+    var sel = document.getElementById(kind === 'koleksi' ? 'koleksiKondisi' : 'alatKondisi');
+    var box = document.getElementById(kind === 'koleksi' ? 'koleksiDamageBox' : 'alatDamageBox');
+    if (!sel || !box) return;
+    var isDamaged = String(sel.value || 'Baik') !== 'Baik';
+    box.classList.toggle('d-none', !isDamaged);
+  };
+
+  // --- Cetak Label & Barcode Batang Inventaris (Code128 — Item #10) ---
+  win.toggleSelectAllInv = function (kind, checked) {
+    var cls = kind === 'koleksi' ? '.inv-chk-koleksi' : '.inv-chk-alat';
+    document.querySelectorAll(cls).forEach(function (c) { c.checked = !!checked; });
+  };
+
+  function normalizeBarcodeItem(kind, raw) {
+    if (!raw) return null;
+    if (kind === 'koleksi') {
+      return {
+        kode: String(raw.kode_koleksi || raw.id || 'KOL'),
+        nama: String(raw.judul || '-'),
+        lokasi: 'Rak: ' + String(raw.lokasi_simpan || '-') + ' · ' + String(raw.kategori || 'Koleksi')
+      };
+    }
+    return {
+      kode: String(raw.kode_barang || raw.id || 'ALT'),
+      nama: String(raw.nama_barang || '-'),
+      lokasi: 'Lokasi: ' + String(raw.lokasi_simpan || '-') + ' · ' + String(raw.kategori || 'Alat')
+    };
+  }
+
+  win.openBarcodePrintSingle = function (kind, id) {
+    var src = kind === 'koleksi'
+      ? ((win.SilabState && win.SilabState.cacheLists.InventarisKoleksi) || [])
+      : ((win.SilabState && win.SilabState.cacheLists.Inventaris) || []);
+    var found = src.find(function (x) { return String(x.id) === String(id); });
+    if (!found) { toast('Data inventaris tidak ditemukan.', 'warning'); return; }
+    ModState.barcodeItems = [normalizeBarcodeItem(kind, found)];
+    win.renderBarcodePreviewGrid();
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBarcodePrint')).show();
+  };
+
+  win.openBarcodePrintSelected = function () {
+    var items = [];
+    var alatList = (win.SilabState && win.SilabState.cacheLists.Inventaris) || [];
+    var kolList = (win.SilabState && win.SilabState.cacheLists.InventarisKoleksi) || [];
+    document.querySelectorAll('.inv-chk-alat:checked').forEach(function (c) {
+      var f = alatList.find(function (x) { return String(x.id) === String(c.value); });
+      if (f) items.push(normalizeBarcodeItem('alat', f));
+    });
+    document.querySelectorAll('.inv-chk-koleksi:checked').forEach(function (c) {
+      var f = kolList.find(function (x) { return String(x.id) === String(c.value); });
+      if (f) items.push(normalizeBarcodeItem('koleksi', f));
+    });
+    if (!items.length) {
+      toast('Centang minimal 1 alat atau koleksi terlebih dahulu untuk mencetak label barcode.', 'warning');
+      return;
+    }
+    ModState.barcodeItems = items;
+    win.renderBarcodePreviewGrid();
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalBarcodePrint')).show();
+  };
+
+  win.renderBarcodePreviewGrid = function () {
+    var stage = document.getElementById('barcodePreviewStage');
+    var badge = document.getElementById('barcodeCountBadge');
+    var size = (document.getElementById('barcodeLabelSize') || {}).value || '50x30';
+    var items = ModState.barcodeItems || [];
+    if (badge) badge.textContent = items.length + ' label';
+    if (!stage) return;
+
+    var orgLabel = ((win.SilabState && win.SilabState.settings && win.SilabState.settings.judul) || 'LAB PRODI IPII UIN ANTASARI').slice(0, 32);
+    var szCls = size === '70x35' ? 'sz-70x35' : 'sz-50x30';
+
+    stage.innerHTML = items.map(function (it, i) {
+      return '<div class="barcode-sticker ' + szCls + '">' +
+        '<div class="barcode-sticker-hdr">' + esc(orgLabel) + '</div>' +
+        '<div class="barcode-sticker-name" title="' + esc(it.nama) + '">' + esc(it.nama) + '</div>' +
+        '<svg id="bcSvg_' + i + '" style="max-width:100%;height:auto;"></svg>' +
+        '<div class="barcode-sticker-loc">' + esc(it.lokasi) + '</div>' +
+      '</div>';
+    }).join('');
+
+    if (win.JsBarcode) {
+      items.forEach(function (it, i) {
+        try {
+          win.JsBarcode('#bcSvg_' + i, it.kode, {
+            format: 'CODE128',
+            width: size === '70x35' ? 1.55 : 1.25,
+            height: size === '70x35' ? 42 : 34,
+            displayValue: true,
+            fontSize: size === '70x35' ? 11 : 10,
+            margin: 2,
+            background: '#ffffff',
+            lineColor: '#111827'
+          });
+        } catch (e) {}
+      });
+    }
+  };
+
+  win.printBarcodeLabelsUI = function () {
+    var stage = document.getElementById('barcodePreviewStage');
+    if (!stage || !ModState.barcodeItems.length) return;
+    var size = (document.getElementById('barcodeLabelSize') || {}).value || '50x30';
+    var wMm = size === '70x35' ? 70 : 50;
+    var hMm = size === '70x35' ? 35 : 30;
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>Cetak Label Barcode Inventaris</title><style>' +
+      '@page{size:A4;margin:8mm;}' +
+      'body{font-family:Arial,sans-serif;margin:0;padding:4mm;display:flex;flex-wrap:wrap;gap:4mm;align-content:flex-start;}' +
+      '.barcode-sticker{box-sizing:border-box;width:' + wMm + 'mm;height:' + hMm + 'mm;border:0.4mm solid #111;border-radius:1.5mm;padding:1.5mm 2mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;page-break-inside:avoid;break-inside:avoid;}' +
+      '.barcode-sticker-hdr{font-size:6.5pt;font-weight:700;border-bottom:0.2mm solid #94a3b8;width:100%;padding-bottom:0.5mm;text-transform:uppercase;}' +
+      '.barcode-sticker-name{font-size:7.5pt;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.barcode-sticker-loc{font-size:6pt;color:#334155;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      'svg{max-width:100%;max-height:' + (hMm - 13) + 'mm;height:auto;}' +
+      '</style></head><body>' + stage.innerHTML + '</body></html>';
+
+    // Gunakan hidden iframe agar 100% aman di dalam iframe Blogger/Google Sites
+    var f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(f);
+    var doc = f.contentWindow.document;
+    doc.open(); doc.write(html); doc.close();
+    setTimeout(function () {
+      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
+      setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 1500);
+    }, 300);
+  };
+
+  // --- Preview Gambar & Kondisi Inventaris (Laman Depan & Backoffice — Item #10) ---
+  win.openInvPreviewModal = function (kind, id) {
+    var st = win.SilabState || {};
+    var pool = kind === 'koleksi'
+      ? ((st.cacheLists && st.cacheLists.InventarisKoleksi) || []).concat((st.publicData && st.publicData.koleksi) || [])
+      : ((st.cacheLists && st.cacheLists.Inventaris) || []).concat((st.publicData && st.publicData.alat) || []);
+    var item = pool.find(function (x) { return String(x.id) === String(id); });
+    if (!item) return;
+
+    var isKol = kind === 'koleksi';
+    var title = isKol ? item.judul : item.nama_barang;
+    var kode = isKol ? item.kode_koleksi : item.kode_barang;
+    var kondisi = item.kondisi || 'Baik';
+    document.getElementById('invPrevTitle').innerHTML = '<i class="fas ' + (isKol ? 'fa-book' : 'fa-tools') + ' text-primary me-2"></i>' + esc(title);
+
+    var coverHtml = item.gambar_url
+      ? '<img src="' + esc(item.gambar_url) + '" class="w-100 rounded-4 border" style="max-height:300px;object-fit:contain;background:var(--bg-muted);" alt="' + esc(title) + '" />'
+      : '<div class="rounded-4 border d-flex flex-column align-items-center justify-content-center text-muted" style="height:220px;background:var(--bg-muted);"><i class="fas ' + (isKol ? 'fa-book-open' : 'fa-toolbox') + ' fa-3x opacity-25 mb-2"></i><small>Belum ada foto cover inventaris</small></div>';
+
+    var damageHtml = '';
+    if (kondisi !== 'Baik' || item.foto_rusak_url || item.catatan_kerusakan) {
+      damageHtml = '<div class="mt-3 p-3 rounded-4 bg-danger-subtle border border-danger-subtle">' +
+        '<div class="fw-bold text-danger small mb-2"><i class="fas fa-triangle-exclamation me-1"></i>Laporan Kondisi / Kerusakan (' + esc(kondisi) + ')</div>' +
+        (item.catatan_kerusakan ? '<p class="small mb-2">' + esc(item.catatan_kerusakan) + '</p>' : '') +
+        (item.foto_rusak_url ? '<img src="' + esc(item.foto_rusak_url) + '" class="w-100 rounded-3 border" style="max-height:220px;object-fit:contain;background:#fff;" alt="Foto Kerusakan" />' : '') +
+      '</div>';
+    }
+
+    document.getElementById('invPrevBody').innerHTML =
+      '<div class="row g-3 align-items-start">' +
+        '<div class="col-md-6">' + coverHtml + '</div>' +
+        '<div class="col-md-6">' +
+          '<div class="mb-2"><span class="badge rounded-pill pill-inuse me-1">' + (isKol ? 'Koleksi Pustaka' : 'Alat Laboratorium') + '</span>' + win.statusBadge(kondisi) + '</div>' +
+          '<div class="small text-muted">Kode Inventaris</div><div class="fw-bold font-monospace mb-2">' + esc(kode) + '</div>' +
+          '<div class="small text-muted">Kategori</div><div class="fw-semibold mb-2">' + esc(item.kategori || '-') + '</div>' +
+          (isKol ? '<div class="small text-muted">Pengarang / Tahun</div><div class="fw-semibold mb-2">' + esc(item.pengarang || '-') + ' (' + esc(item.tahun || '-') + ')</div>' : '') +
+          '<div class="row g-2 mb-2"><div class="col-6"><div class="small text-muted">Jumlah Stok</div><div class="fw-bold">' + esc(item.jumlah) + ' ' + esc(isKol ? 'Eksemplar' : (item.satuan || 'Unit')) + '</div></div><div class="col-6"><div class="small text-muted">Lokasi Simpan</div><div class="fw-semibold">' + esc(item.lokasi_simpan || '-') + '</div></div></div>' +
+          '<div class="p-2 bg-white rounded-3 border text-center mt-2"><svg id="invPrevBarcodeSvg" style="max-width:100%;height:auto;"></svg></div>' +
+        '</div>' +
+      '</div>' + damageHtml;
+
+    if (win.JsBarcode) {
+      try {
+        win.JsBarcode('#invPrevBarcodeSvg', String(kode || 'INV'), { format: 'CODE128', width: 1.4, height: 38, displayValue: true, fontSize: 11, margin: 2 });
+      } catch (e) {}
+    }
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalInvPreview')).show();
+  };
+
+  // =========================================================================
+  // 11. DOCUMENT READER SOP & MODUL (ITEMS #11 & #12) + GALERI LAB 5 FOTO (ITEM #15)
+  // =========================================================================
+
+  function toEmbedDocUrl(rawUrl) {
+    var u = String(rawUrl || '').trim();
+    if (!u) return '';
+    // Google Drive file link -> /preview
+    var mDrive = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (mDrive) return 'https://drive.google.com/file/d/' + mDrive[1] + '/preview';
+    var mId = u.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([a-zA-Z0-9_-]+)/);
+    if (mId) return 'https://drive.google.com/file/d/' + mId[1] + '/preview';
+    // Google Docs / Slides / Sheets -> /preview
+    var mDocs = u.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/);
+    if (mDocs) return 'https://docs.google.com/' + mDocs[1] + '/d/' + mDocs[2] + '/preview';
+    // PDF eksternal lainnya -> Google Docs Viewer agar dapat dibaca inline di semua browser/HP
+    if (/\.pdf(\?|$)/i.test(u)) {
+      return 'https://docs.google.com/gview?embedded=true&url=' + encodeURIComponent(u);
+    }
+    return u;
+  }
+
+  var docReaderBound = false;
+  win.openDocReaderModal = function (title, sub, fileUrl) {
+    var modalEl = document.getElementById('modalDocReader');
+    var frame = document.getElementById('docReaderFrame');
+    var dlBtn = document.getElementById('docReaderDownloadBtn');
+    document.getElementById('docReaderTitle').textContent = title || 'Pratinjau Dokumen';
+    document.getElementById('docReaderSub').textContent = sub || '';
+    if (dlBtn) dlBtn.href = fileUrl || '#';
+    if (frame) frame.src = toEmbedDocUrl(fileUrl);
+
+    if (modalEl && !docReaderBound) {
+      docReaderBound = true;
+      modalEl.addEventListener('hidden.bs.modal', function () {
+        if (frame) frame.src = 'about:blank';
+      });
+    }
+    win.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  };
+
+  // --- Admin Editor Galeri Maks. 5 Foto Laboratorium (Item #15) ---
+  function getLabGalleryArray() {
+    try {
+      var arr = JSON.parse((document.getElementById('labGambarJson') || {}).value || '[]');
+      return Array.isArray(arr) ? arr.filter(Boolean).slice(0, 5) : [];
+    } catch (e) { return []; }
+  }
+
+  win.renderLabGalleryEdit = function () {
+    var box = document.getElementById('labGalleryEditList');
+    if (!box) return;
+    var arr = getLabGalleryArray();
+    if (!arr.length) {
+      box.innerHTML = '<div class="small text-muted fst-italic">Belum ada foto ruangan (maks. 5 foto untuk galeri slider halaman depan).</div>';
+      return;
+    }
+    box.innerHTML = arr.map(function (url, idx) {
+      return '<div class="lab-thumb-item">' +
+        '<img src="' + esc(url) + '" alt="Foto Lab ' + (idx + 1) + '" />' +
+        '<button type="button" class="lab-thumb-del" title="Hapus Foto" onclick="removeLabGalleryPhoto(' + idx + ')"><i class="fas fa-times"></i></button>' +
+      '</div>';
+    }).join('') + '<div class="w-100 small text-muted">' + arr.length + ' / 5 foto terpasang.</div>';
+  };
+
+  win.triggerLabGalleryUpload = function () {
+    var arr = getLabGalleryArray();
+    if (arr.length >= 5) {
+      toast('Maksimal 5 foto per ruang laboratorium. Hapus salah satu foto untuk mengganti.', 'warning');
+      return;
+    }
+    win.triggerMediaUpload('lab_foto', '', '', false, function (res) {
+      var cur = getLabGalleryArray();
+      if (cur.length < 5 && res && res.thumbnailUrl) {
+        cur.push(res.thumbnailUrl);
+        document.getElementById('labGambarJson').value = JSON.stringify(cur);
+        win.renderLabGalleryEdit();
+      }
+    });
+  };
+
+  win.removeLabGalleryPhoto = function (idx) {
+    var arr = getLabGalleryArray();
+    arr.splice(idx, 1);
+    document.getElementById('labGambarJson').value = JSON.stringify(arr);
+    win.renderLabGalleryEdit();
+  };
+
+  // --- Preview Galeri Carousel Geser Ruang Laboratorium (Laman Depan & Backoffice — Item #15) ---
+  win.openLabGalleryPreview = function (labId) {
+    var st = win.SilabState || {};
+    var pool = ((st.cacheLists && st.cacheLists.Laboratorium) || [])
+      .concat((st.publicData && st.publicData.lab) || [])
+      .concat((st.publicData && st.publicData.allLab) || []);
+    var lab = pool.find(function (x) { return String(x.id) === String(labId); });
+    if (!lab) return;
+
+    var imgs = win.parseLabImages ? win.parseLabImages(lab) : [];
+    document.getElementById('labGalTitle').innerHTML = '<i class="fas fa-door-open text-primary me-2"></i>' + esc(lab.nama);
+    document.getElementById('labGalSub').textContent = (lab.lokasi || '-') + ' · Kapasitas ' + (lab.kapasitas || '-') + ' orang · PIC: ' + (lab.pic || '-');
+
+    var body = document.getElementById('labGalBody');
+    var descHtml = lab.deskripsi ? '<div class="alert alert-light border small mt-3 mb-0"><b>Deskripsi Fasilitas:</b> ' + esc(lab.deskripsi) + '</div>' : '';
+
+    if (!imgs.length) {
+      body.innerHTML = '<div class="text-center py-5 rounded-4 bg-body-tertiary border"><i class="fas fa-images fa-3x text-primary opacity-25 mb-2"></i><h6 class="fw-bold mb-1">Belum Ada Foto Ruang Laboratorium</h6><p class="small text-muted mb-0">Admin dapat menambahkan hingga 5 foto ruang laboratorium melalui menu Data Laboratorium.</p></div>' + descHtml;
+    } else {
+      var indicators = imgs.length > 1
+        ? '<div class="carousel-indicators">' + imgs.map(function (_, i) {
+            return '<button type="button" data-bs-target="#labPhotoCarousel" data-bs-slide-to="' + i + '"' + (i === 0 ? ' class="active"' : '') + '></button>';
+          }).join('') + '</div>'
+        : '';
+      var slides = imgs.map(function (u, i) {
+        return '<div class="carousel-item' + (i === 0 ? ' active' : '') + '">' +
+          '<img src="' + esc(u) + '" class="lab-carousel-img d-block w-100" alt="Foto ' + (i + 1) + ' ' + esc(lab.nama) + '" />' +
+          '<div class="text-center small text-muted mt-2">Foto ' + (i + 1) + ' dari ' + imgs.length + ' · Geser atau klik panah untuk melihat foto lainnya</div>' +
+        '</div>';
+      }).join('');
+      var controls = imgs.length > 1
+        ? '<button class="carousel-control-prev" type="button" data-bs-target="#labPhotoCarousel" data-bs-slide="prev"><span class="carousel-control-prev-icon bg-dark bg-opacity-50 rounded-circle p-3"></span></button>' +
+          '<button class="carousel-control-next" type="button" data-bs-target="#labPhotoCarousel" data-bs-slide="next"><span class="carousel-control-next-icon bg-dark bg-opacity-50 rounded-circle p-3"></span></button>'
+        : '';
+      var thumbs = imgs.length > 1
+        ? '<div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">' + imgs.map(function (u, i) {
+            return '<img src="' + esc(u) + '" style="width:68px;height:48px;object-fit:cover;border-radius:8px;cursor:pointer;border:2px solid var(--border-subtle);" data-bs-target="#labPhotoCarousel" data-bs-slide-to="' + i + '" alt="Thumb ' + (i + 1) + '" />';
+          }).join('') + '</div>'
+        : '';
+
+      body.innerHTML = '<div id="labPhotoCarousel" class="carousel slide" data-bs-touch="true">' + indicators + '<div class="carousel-inner">' + slides + '</div>' + controls + '</div>' + thumbs + descHtml;
+    }
+
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLabGallery')).show();
   };
 })(window);
