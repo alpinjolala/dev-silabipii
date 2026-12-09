@@ -2157,3 +2157,203 @@
   border-top: 1px solid var(--border-color);
   background: var(--bg-canvas);
 }
+.version-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-subtle);
+  border: 1px solid var(--border-subtle);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.version-pill-link:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+/* 10. PAGINATION FRONTOFFICE (KIRI/KANAN) & BACKOFFICE (BERNOMOR + JUMLAH TAMPIL) */
+.silab-pager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+.silab-pager-info {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.silab-pager-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.silab-pager-size {
+  width: auto !important;
+  min-width: 82px;
+  font-size: 0.78rem !important;
+  padding: 4px 26px 4px 10px !important;
+  border-radius: 999px !important;
+}
+.silab-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.silab-pager-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-subtle);
+}
+.silab-pager-btn.active {
+  background: var(--primary-gradient);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(108, 92, 231, 0.28);
+}
+.silab-pager-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.silab-pager-dots {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+/* 11. TOMBOL FLOATING SCROLL KE ATAS (KANAN BAWAH — FRONTOFFICE & BACKOFFICE) */
+.btn-scroll-top {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary-gradient);
+  color: #ffffff;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px -4px rgba(108, 92, 231, 0.48);
+  cursor: pointer;
+  z-index: 1035;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px) scale(0.92);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease, box-shadow 0.2s ease;
+}
+.btn-scroll-top.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+.btn-scroll-top:hover {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 14px 28px -4px rgba(108, 92, 231, 0.6);
+}
+@media (max-width: 575.98px) {
+  .btn-scroll-top {
+    right: 14px;
+    bottom: 16px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* 12. POP-UP PENGUMUMAN (GAMBAR SAJA & GAMBAR + TULISAN) */
+.popup-announce-shell {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px !important;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+.popup-close-float {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.68);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.popup-close-float:hover {
+  background: rgba(15, 23, 42, 0.92);
+  transform: scale(1.06);
+}
+.popup-poster-only-img {
+  width: 100%;
+  max-height: 76vh;
+  object-fit: contain;
+  display: block;
+  background: #0f172a;
+}
+.popup-banner-img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  display: block;
+  background: var(--bg-muted);
+}
+.popup-announce-text {
+  white-space: pre-line;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+/* 13. RIWAYAT VERSI / CHANGELOG */
+.changelog-item {
+  border-left: 3px solid var(--primary);
+  padding: 2px 0 14px 16px;
+  position: relative;
+}
+.changelog-item::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--bg-surface);
+}
+.changelog-item:last-child {
+  padding-bottom: 0;
+}

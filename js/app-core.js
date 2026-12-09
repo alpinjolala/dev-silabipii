@@ -116,10 +116,149 @@
       var el = document.getElementById(id);
       if (el) el.scrollTop = 0;
     });
-    var mw = document.querySelector('.main-wrapper');
-    if (mw) mw.scrollTop = 0;
+    document.querySelectorAll('.main-wrapper, .portal-showcase').forEach(function (el) { el.scrollTop = 0; });
+    updateScrollTopBtnVisibility();
   }
   win.scrollToTopAll = scrollToTopAll;
+
+  win.scrollToTopSmooth = function () {
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    document.querySelectorAll('.main-wrapper, .portal-showcase, #mainContentArea').forEach(function (el) {
+      if (el.scrollTop > 0) {
+        try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { el.scrollTop = 0; }
+      }
+    });
+  };
+
+  function updateScrollTopBtnVisibility() {
+    var btn = document.getElementById('btnScrollTop');
+    if (!btn) return;
+    var y = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    document.querySelectorAll('.main-wrapper, .portal-showcase, #mainContentArea').forEach(function (el) {
+      if (el && el.scrollTop > y) y = el.scrollTop;
+    });
+    btn.classList.toggle('show', y > 180);
+  }
+
+  function initScrollToTopButton() {
+    window.addEventListener('scroll', updateScrollTopBtnVisibility, { passive: true });
+    document.querySelectorAll('.main-wrapper, .portal-showcase, #mainContentArea').forEach(function (el) {
+      el.addEventListener('scroll', updateScrollTopBtnVisibility, { passive: true });
+    });
+    updateScrollTopBtnVisibility();
+  }
+
+  // === MESIN PAGINASI UNIVERSAL FRONTOFFICE (KIRI/KANAN) & BACKOFFICE (BERNOMOR + PILIH JUMLAH) ===
+  var PagerStore = {};
+  var SilabPager = {
+    ensure: function (key, defaultSize, renderFn) {
+      if (!PagerStore[key]) PagerStore[key] = { page: 1, size: defaultSize || 10, renderFn: renderFn };
+      if (renderFn) PagerStore[key].renderFn = renderFn;
+      return PagerStore[key];
+    },
+    reset: function (key) {
+      if (PagerStore[key]) PagerStore[key].page = 1;
+    },
+    slice: function (key, rows, opts) {
+      opts = opts || {};
+      var arr = Array.isArray(rows) ? rows : [];
+      var st = this.ensure(key, opts.defaultSize || 10, opts.renderFn);
+      if (opts.resetPage) st.page = 1;
+      var total = arr.length;
+      var size = st.size === 'all' ? Math.max(1, total) : (parseInt(st.size, 10) || opts.defaultSize || 10);
+      var totalPages = Math.max(1, Math.ceil(total / size));
+      if (st.page > totalPages) st.page = totalPages;
+      if (st.page < 1) st.page = 1;
+      var startIdx = (st.page - 1) * size;
+      var items = arr.slice(startIdx, startIdx + size);
+      var startNum = total ? (startIdx + 1) : 0;
+      var endNum = Math.min(total, startIdx + items.length);
+
+      if (opts.containerId) {
+        this.renderControls(opts.containerId, key, {
+          mode: opts.mode || 'numbered',
+          total: total,
+          page: st.page,
+          totalPages: totalPages,
+          size: st.size,
+          startNum: startNum,
+          endNum: endNum,
+          unit: opts.unit || 'data',
+          hideIfSingle: !!opts.hideIfSingle
+        });
+      }
+      return { items: items, total: total, page: st.page, totalPages: totalPages, startNum: startNum, endNum: endNum };
+    },
+    renderControls: function (containerId, key, m) {
+      var el = document.getElementById(containerId);
+      if (!el) return;
+      if (m.total === 0 || (m.hideIfSingle && m.totalPages <= 1)) {
+        el.innerHTML = '';
+        return;
+      }
+      var safeKey = esc(key);
+      if (m.mode === 'simple') {
+        if (m.totalPages <= 1) {
+          el.innerHTML = '<div class="silab-pager-bar"><span class="silab-pager-info">Menampilkan semua ' + m.total + ' ' + esc(m.unit) + '</span></div>';
+          return;
+        }
+        el.innerHTML = '<div class="silab-pager-bar">' +
+          '<span class="silab-pager-info">' + m.startNum + '–' + m.endNum + ' dari <b>' + m.total + '</b> ' + esc(m.unit) + ' · Hal ' + m.page + '/' + m.totalPages + '</span>' +
+          '<div class="silab-pager-controls">' +
+            '<button type="button" class="silab-pager-btn" ' + (m.page <= 1 ? 'disabled' : '') + ' onclick="silabGoPage(\'' + safeKey + '\',' + (m.page - 1) + ')"><i class="fas fa-chevron-left"></i> Sebelumnya</button>' +
+            '<button type="button" class="silab-pager-btn" ' + (m.page >= m.totalPages ? 'disabled' : '') + ' onclick="silabGoPage(\'' + safeKey + '\',' + (m.page + 1) + ')">Selengkapnya <i class="fas fa-chevron-right"></i></button>' +
+          '</div></div>';
+        return;
+      }
+
+      // Mode Backoffice: Pilihan jumlah tampil (10/25/50/100/Semua) + Nomor Halaman
+      var sizeOpts = [10, 25, 50, 100, 'all'].map(function (v) {
+        var lbl = v === 'all' ? 'Semua' : (v + ' / hal');
+        var sel = String(m.size) === String(v) ? ' selected' : '';
+        return '<option value="' + v + '"' + sel + '>' + lbl + '</option>';
+      }).join('');
+
+      var pageBtns = '';
+      if (m.totalPages > 1) {
+        pageBtns += '<button type="button" class="silab-pager-btn" title="Sebelumnya" ' + (m.page <= 1 ? 'disabled' : '') + ' onclick="silabGoPage(\'' + safeKey + '\',' + (m.page - 1) + ')"><i class="fas fa-chevron-left"></i></button>';
+        var pages = [];
+        var addP = function (p) { if (p >= 1 && p <= m.totalPages && pages.indexOf(p) === -1) pages.push(p); };
+        addP(1); addP(m.totalPages);
+        for (var d = -1; d <= 1; d++) addP(m.page + d);
+        if (m.page <= 3) { addP(2); addP(3); addP(4); }
+        if (m.page >= m.totalPages - 2) { addP(m.totalPages - 1); addP(m.totalPages - 2); addP(m.totalPages - 3); }
+        pages.sort(function (a, b) { return a - b; });
+        for (var i = 0; i < pages.length; i++) {
+          if (i > 0 && pages[i] - pages[i - 1] > 1) pageBtns += '<span class="silab-pager-dots">…</span>';
+          var pNum = pages[i];
+          pageBtns += '<button type="button" class="silab-pager-btn' + (pNum === m.page ? ' active' : '') + '" onclick="silabGoPage(\'' + safeKey + '\',' + pNum + ')">' + pNum + '</button>';
+        }
+        pageBtns += '<button type="button" class="silab-pager-btn" title="Selanjutnya" ' + (m.page >= m.totalPages ? 'disabled' : '') + ' onclick="silabGoPage(\'' + safeKey + '\',' + (m.page + 1) + ')"><i class="fas fa-chevron-right"></i></button>';
+      }
+
+      el.innerHTML = '<div class="silab-pager-bar">' +
+        '<span class="silab-pager-info">Menampilkan <b>' + m.startNum + '–' + m.endNum + '</b> dari <b>' + m.total + '</b> ' + esc(m.unit) + '</span>' +
+        '<div class="silab-pager-controls">' +
+          '<select class="form-select form-select-sm silab-pager-size" aria-label="Jumlah tampil per halaman" onchange="silabSetPageSize(\'' + safeKey + '\', this.value)">' + sizeOpts + '</select>' +
+          pageBtns +
+        '</div></div>';
+    }
+  };
+  win.SilabPager = SilabPager;
+
+  win.silabGoPage = function (key, newPage) {
+    var st = PagerStore[key];
+    if (!st) return;
+    st.page = Math.max(1, parseInt(newPage, 10) || 1);
+    if (typeof st.renderFn === 'function') st.renderFn();
+  };
+  win.silabSetPageSize = function (key, newSize) {
+    var st = PagerStore[key];
+    if (!st) return;
+    st.size = newSize === 'all' ? 'all' : (parseInt(newSize, 10) || 10);
+    st.page = 1;
+    if (typeof st.renderFn === 'function') st.renderFn();
+  };
 
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-bs-theme', theme);
@@ -546,6 +685,7 @@
       applySettingsToUI(State.settings);
       if (d.googleClientId) initGoogleOAuth(d.googleClientId);
       renderPublicPortal(d);
+      maybeShowPopupPengumuman('front');
     }).catch(function (err) {
       var box = document.getElementById('publicLabContainer');
       if (box) box.innerHTML = '<div class="col-12"><div class="alert alert-warning small">' + esc(err.message) + ' <button class="btn btn-sm btn-outline-primary ms-2" onclick="openApiConfigModal()">Atur URL API</button></div></div>';
@@ -628,76 +768,133 @@
   }
   win.getStokInfo = getStokInfo;
 
+  win.renderPublicSection = function (section, resetPage) {
+    var d = State.publicData;
+    if (!d) return;
+
+    if (!section || section === 'lab') {
+      var labBox = document.getElementById('publicLabContainer');
+      var today = new Date().toISOString().slice(0, 10);
+      if (labBox) {
+        var labs = d.lab || [];
+        var pgLab = SilabPager.slice('pub_lab', labs, {
+          defaultSize: 4, mode: 'simple', containerId: 'pubPagerLab', unit: 'ruang lab', hideIfSingle: true,
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('lab'); }
+        });
+        labBox.innerHTML = pgLab.items.length ? pgLab.items.map(function (l) {
+          var busy = (d.pinjamLab || []).find(function (p) { return String(p.lab_id).toLowerCase() === String(l.nama).toLowerCase() && String(p.tanggal).slice(0, 10) === today; });
+          var badge = busy ? '<span class="badge rounded-pill pill-inuse">Terjadwal Hari Ini</span>' : '<span class="badge rounded-pill pill-valid">Tersedia</span>';
+          var imgs = parseLabImages(l);
+          var thumbHtml = imgs.length ? '<img src="' + esc(imgs[0]) + '" class="lab-card-thumb" alt="' + esc(l.nama) + '" />' : '';
+          var photoPill = '<span class="badge rounded-pill bg-primary-subtle text-primary small mt-2"><i class="fas fa-images me-1"></i>' + (imgs.length ? ('Lihat Galeri (' + imgs.length + ' Foto)') : 'Lihat Detail Lab') + '</span>';
+          return '<div class="col-md-6"><div class="portal-card h-100 lab-card-clickable" onclick="openLabGalleryPreview(\'' + esc(l.id) + '\')">' + thumbHtml + '<div class="d-flex justify-content-between align-items-start gap-2 mb-1"><h6 class="fw-bold mb-0 text-primary">' + esc(l.nama) + '</h6>' + badge + '</div><div class="small text-muted"><i class="fas fa-location-dot me-1"></i>' + esc(l.lokasi) + ' · Kapasitas ' + esc(l.kapasitas) + ' org</div><div class="small text-muted mt-1"><i class="fas fa-user-tie me-1"></i>PIC: ' + esc(l.pic) + '</div>' + photoPill + '</div></div>';
+        }).join('') : '<div class="col-12 text-center text-muted py-4">Belum ada data ruang laboratorium.</div>';
+      }
+    }
+
+    if (!section || section === 'jadwal') {
+      var jBody = document.getElementById('publicJadwalBody');
+      if (jBody) {
+        var qJ = String((document.getElementById('pubSearchJadwal') || {}).value || '').toLowerCase().trim();
+        var rowsJ = (d.pinjamLab || []).slice().reverse().filter(function (p) {
+          return !qJ || (String(p.tanggal) + ' ' + String(p.lab_id) + ' ' + String(p.mata_kuliah) + ' ' + String(p.dosen_asisten)).toLowerCase().indexOf(qJ) !== -1;
+        });
+        var pgJ = SilabPager.slice('pub_jadwal', rowsJ, {
+          defaultSize: 5, mode: 'simple', containerId: 'pubPagerJadwal', unit: 'jadwal',
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('jadwal'); }
+        });
+        jBody.innerHTML = pgJ.items.length ? pgJ.items.map(function (p) {
+          return '<tr><td><b>' + esc(p.tanggal) + '</b><div class="small text-muted">' + esc(p.jam_mulai) + ' - ' + esc(p.jam_selesai) + '</div></td><td>' + esc(p.lab_id) + '</td><td>' + esc(p.mata_kuliah) + '<div class="small text-muted">' + esc(p.dosen_asisten) + '</div></td><td><span class="badge rounded-pill pill-valid">Disetujui</span></td></tr>';
+        }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada jadwal penggunaan lab terdaftar.</td></tr>';
+      }
+    }
+
+    if (!section || section === 'stok') {
+      var sBody = document.getElementById('publicStokBody');
+      if (sBody) {
+        var qS = String((document.getElementById('pubSearchStok') || {}).value || '').toLowerCase().trim();
+        var fType = String((document.getElementById('pubFilterStokType') || {}).value || '');
+        var allItems = (d.alat || []).map(function (a) {
+          var dipFb = (d.pinjamAlat || []).filter(function (p) { return String(p.barang_id).trim().toLowerCase() === String(a.nama_barang).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
+          return { kind: 'alat', raw: a, nama: a.nama_barang, kode: a.kode_barang, kat: 'Alat · ' + (a.kategori || '-'), satuan: a.satuan || 'Unit', st: getStokInfo(a, dipFb) };
+        }).concat((d.koleksi || []).map(function (k) {
+          var dipFb = (d.pinjamKoleksi || []).filter(function (p) { return String(p.koleksi_id).trim().toLowerCase() === String(k.judul).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
+          return { kind: 'koleksi', raw: k, nama: k.judul, kode: k.kode_koleksi, kat: 'Koleksi · ' + (k.kategori || '-'), satuan: 'Eks', st: getStokInfo(k, dipFb) };
+        }));
+        var filteredS = allItems.filter(function (it) {
+          return (!fType || it.kind === fType) && (!qS || (String(it.nama) + ' ' + String(it.kode) + ' ' + String(it.kat)).toLowerCase().indexOf(qS) !== -1);
+        });
+        var pgS = SilabPager.slice('pub_stok', filteredS, {
+          defaultSize: 5, mode: 'simple', containerId: 'pubPagerStok', unit: 'item',
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('stok'); }
+        });
+        sBody.innerHTML = pgS.items.length ? pgS.items.map(function (it) {
+          var isAlat = it.kind === 'alat';
+          var th = it.raw.gambar_url
+            ? '<img src="' + esc(it.raw.gambar_url) + '" class="inv-cover-thumb me-2" alt="" />'
+            : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center ' + (isAlat ? 'text-primary' : 'text-info') + '"><i class="fas ' + (isAlat ? 'fa-tools' : 'fa-book') + '"></i></div>';
+          var badgeTxt = it.st.tersedia > 0 ? ('Tersedia: ' + it.st.tersedia) : ('Habis (Dipinjam: ' + it.st.dipinjam + ')');
+          return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'' + it.kind + '\',\'' + esc(it.raw.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(it.nama) + '</b><div class="small text-muted"><code>' + esc(it.kode) + '</code> · Klik lihat gambar</div></div></div></td><td>' + esc(it.kat) + '</td><td><b>' + it.st.tersedia + '</b> / ' + it.st.total + ' ' + esc(it.satuan) + '</td><td><span class="badge rounded-pill ' + (it.st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' + badgeTxt + '</span></td></tr>';
+        }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Data inventaris tidak ditemukan.</td></tr>';
+      }
+    }
+
+    if (!section || section === 'dipinjam') {
+      var dBody = document.getElementById('publicDipinjamBody');
+      if (dBody) {
+        var loans = (d.pinjamAlat || []).map(function (p) { return { item: p.barang_id, peminjam: p.nama_peminjam, jml: p.jumlah, kembali: p.tanggal_kembali }; })
+          .concat((d.pinjamKoleksi || []).map(function (p) { return { item: p.koleksi_id, peminjam: p.nama_peminjam, jml: p.jumlah, kembali: p.tanggal_kembali }; }));
+        var pgD = SilabPager.slice('pub_dipinjam', loans, {
+          defaultSize: 5, mode: 'simple', containerId: 'pubPagerDipinjam', unit: 'pinjaman',
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('dipinjam'); }
+        });
+        dBody.innerHTML = pgD.items.length ? pgD.items.map(function (x) {
+          return '<tr><td>' + esc(x.item) + '</td><td>' + esc(x.peminjam) + '</td><td>' + esc(x.jml) + '</td><td><span class="badge rounded-pill pill-pending">' + esc(x.kembali) + '</span></td></tr>';
+        }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Tidak ada alat/koleksi yang sedang dipinjam.</td></tr>';
+      }
+    }
+
+    if (!section || section === 'sop') {
+      var sopL = document.getElementById('publicSopList');
+      if (sopL) {
+        var qSop = String((document.getElementById('pubSearchSop') || {}).value || '').toLowerCase().trim();
+        var sops = (d.sop || []).filter(function (s) {
+          return !qSop || (String(s.judul) + ' ' + String(s.kategori) + ' ' + String(s.deskripsi)).toLowerCase().indexOf(qSop) !== -1;
+        });
+        var pgSop = SilabPager.slice('pub_sop', sops, {
+          defaultSize: 4, mode: 'simple', containerId: 'pubPagerSop', unit: 'SOP',
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('sop'); }
+        });
+        sopL.innerHTML = pgSop.items.length ? pgSop.items.map(function (s) {
+          var cov = s.cover_url ? '<img src="' + esc(s.cover_url) + '" class="doc-cover-thumb" alt="Cover SOP" />' : '<div class="doc-cover-placeholder"><i class="fas fa-file-contract"></i></div>';
+          return '<li class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="d-flex align-items-center gap-2">' + cov + '<div><b>' + esc(s.judul) + '</b><div class="small text-muted">' + esc(s.kategori) + '</div></div></div><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="openDocReaderModal(\'' + esc(s.judul).replace(/'/g, '') + '\',\'SOP · ' + esc(s.kategori).replace(/'/g, '') + '\',\'' + esc(s.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a class="btn btn-sm btn-outline-primary rounded-pill" href="' + esc(s.file) + '" target="_blank" rel="noopener"><i class="fas fa-download"></i></a></div></li>';
+        }).join('') : '<li class="text-muted small py-2">Belum ada dokumen SOP.</li>';
+      }
+    }
+
+    if (!section || section === 'modul') {
+      var modL = document.getElementById('publicModulList');
+      if (modL) {
+        var qMod = String((document.getElementById('pubSearchModul') || {}).value || '').toLowerCase().trim();
+        var mods = (d.modul || []).filter(function (m) {
+          return !qMod || (String(m.nama_modul) + ' ' + String(m.mata_kuliah) + ' ' + String(m.semester)).toLowerCase().indexOf(qMod) !== -1;
+        });
+        var pgMod = SilabPager.slice('pub_modul', mods, {
+          defaultSize: 4, mode: 'simple', containerId: 'pubPagerModul', unit: 'modul',
+          resetPage: !!resetPage, renderFn: function () { win.renderPublicSection('modul'); }
+        });
+        modL.innerHTML = pgMod.items.length ? pgMod.items.map(function (m) {
+          var cov = m.cover_url ? '<img src="' + esc(m.cover_url) + '" class="doc-cover-thumb" alt="Cover Modul" />' : '<div class="doc-cover-placeholder"><i class="fas fa-book-open"></i></div>';
+          return '<li class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="d-flex align-items-center gap-2">' + cov + '<div><b>' + esc(m.nama_modul) + '</b><div class="small text-muted">' + esc(m.mata_kuliah) + ' · Smt ' + esc(m.semester) + '</div></div></div><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="openDocReaderModal(\'' + esc(m.nama_modul).replace(/'/g, '') + '\',\'' + esc(m.mata_kuliah).replace(/'/g, '') + ' · Smt ' + esc(m.semester) + '\',\'' + esc(m.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a class="btn btn-sm btn-outline-primary rounded-pill" href="' + esc(m.file) + '" target="_blank" rel="noopener"><i class="fas fa-download"></i></a></div></li>';
+        }).join('') : '<li class="text-muted small py-2">Belum ada modul praktikum.</li>';
+      }
+    }
+  };
+
   function renderPublicPortal(d) {
     var certC = document.getElementById('publicCertCount');
     if (certC) certC.textContent = d.certPublishedCount || 0;
-
-    // 1. Lab Status + Klik Kartu Buka Galeri Carousel Maks. 5 Foto (Item #15)
-    var labBox = document.getElementById('publicLabContainer');
-    var today = new Date().toISOString().slice(0, 10);
-    if (labBox) {
-      var labs = d.lab || [];
-      labBox.innerHTML = labs.length ? labs.map(function (l) {
-        var busy = (d.pinjamLab || []).find(function (p) { return String(p.lab_id).toLowerCase() === String(l.nama).toLowerCase() && String(p.tanggal).slice(0, 10) === today; });
-        var badge = busy ? '<span class="badge rounded-pill pill-inuse">Terjadwal Hari Ini</span>' : '<span class="badge rounded-pill pill-valid">Tersedia</span>';
-        var imgs = parseLabImages(l);
-        var thumbHtml = imgs.length ? '<img src="' + esc(imgs[0]) + '" class="lab-card-thumb" alt="' + esc(l.nama) + '" />' : '';
-        var photoPill = '<span class="badge rounded-pill bg-primary-subtle text-primary small mt-2"><i class="fas fa-images me-1"></i>' + (imgs.length ? ('Lihat Galeri (' + imgs.length + ' Foto)') : 'Lihat Detail Lab') + '</span>';
-        return '<div class="col-md-6"><div class="portal-card h-100 lab-card-clickable" onclick="openLabGalleryPreview(\'' + esc(l.id) + '\')">' + thumbHtml + '<div class="d-flex justify-content-between align-items-start gap-2 mb-1"><h6 class="fw-bold mb-0 text-primary">' + esc(l.nama) + '</h6>' + badge + '</div><div class="small text-muted"><i class="fas fa-location-dot me-1"></i>' + esc(l.lokasi) + ' · Kapasitas ' + esc(l.kapasitas) + ' org</div><div class="small text-muted mt-1"><i class="fas fa-user-tie me-1"></i>PIC: ' + esc(l.pic) + '</div>' + photoPill + '</div></div>';
-      }).join('') : '<div class="col-12 text-center text-muted py-4">Belum ada data ruang laboratorium.</div>';
-    }
-
-    // 2. Jadwal Publik
-    var jBody = document.getElementById('publicJadwalBody');
-    if (jBody) {
-      var rows = (d.pinjamLab || []).slice(-25).reverse();
-      jBody.innerHTML = rows.length ? rows.map(function (p) {
-        return '<tr><td><b>' + esc(p.tanggal) + '</b><div class="small text-muted">' + esc(p.jam_mulai) + ' - ' + esc(p.jam_selesai) + '</div></td><td>' + esc(p.lab_id) + '</td><td>' + esc(p.mata_kuliah) + '<div class="small text-muted">' + esc(p.dosen_asisten) + '</div></td><td><span class="badge rounded-pill pill-valid">Disetujui</span></td></tr>';
-      }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada jadwal penggunaan lab terdaftar.</td></tr>';
-    }
-
-    // 3. Stok & Dipinjam — Klik Item Tampilkan Preview Cover Gambar Inventaris (Item #10) + Stok Tersedia Real-Time
-    var sBody = document.getElementById('publicStokBody');
-    if (sBody) {
-      var items = (d.alat || []).map(function (a) {
-        var dipFb = (d.pinjamAlat || []).filter(function (p) { return String(p.barang_id).trim().toLowerCase() === String(a.nama_barang).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
-        var st = getStokInfo(a, dipFb);
-        var th = a.gambar_url ? '<img src="' + esc(a.gambar_url) + '" class="inv-cover-thumb me-2" alt="" />' : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-primary"><i class="fas fa-tools"></i></div>';
-        var badgeTxt = st.tersedia > 0 ? ('Tersedia: ' + st.tersedia) : ('Habis (Dipinjam: ' + st.dipinjam + ')');
-        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'alat\',\'' + esc(a.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(a.nama_barang) + '</b><div class="small text-muted"><code>' + esc(a.kode_barang) + '</code> · Klik lihat gambar</div></div></div></td><td>Alat · ' + esc(a.kategori) + '</td><td><b>' + st.tersedia + '</b> / ' + st.total + ' ' + esc(a.satuan || 'Unit') + '</td><td><span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' + badgeTxt + '</span></td></tr>';
-      }).concat((d.koleksi || []).map(function (k) {
-        var dipFb = (d.pinjamKoleksi || []).filter(function (p) { return String(p.koleksi_id).trim().toLowerCase() === String(k.judul).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
-        var st = getStokInfo(k, dipFb);
-        var th = k.gambar_url ? '<img src="' + esc(k.gambar_url) + '" class="inv-cover-thumb me-2" alt="" />' : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-info"><i class="fas fa-book"></i></div>';
-        var badgeTxt = st.tersedia > 0 ? ('Tersedia: ' + st.tersedia) : ('Habis (Dipinjam: ' + st.dipinjam + ')');
-        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(k.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(k.judul) + '</b><div class="small text-muted"><code>' + esc(k.kode_koleksi) + '</code> · Klik lihat sampul</div></div></div></td><td>Koleksi · ' + esc(k.kategori) + '</td><td><b>' + st.tersedia + '</b> / ' + st.total + ' Eks</td><td><span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' + badgeTxt + '</span></td></tr>';
-      }));
-      sBody.innerHTML = items.length ? items.join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada data stok.</td></tr>';
-    }
-    var dBody = document.getElementById('publicDipinjamBody');
-    if (dBody) {
-      var loans = (d.pinjamAlat || []).map(function (p) { return { item: p.barang_id, peminjam: p.nama_peminjam, jml: p.jumlah, kembali: p.tanggal_kembali }; })
-        .concat((d.pinjamKoleksi || []).map(function (p) { return { item: p.koleksi_id, peminjam: p.nama_peminjam, jml: p.jumlah, kembali: p.tanggal_kembali }; }));
-      dBody.innerHTML = loans.length ? loans.map(function (x) {
-        return '<tr><td>' + esc(x.item) + '</td><td>' + esc(x.peminjam) + '</td><td>' + esc(x.jml) + '</td><td><span class="badge rounded-pill pill-pending">' + esc(x.kembali) + '</span></td></tr>';
-      }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Tidak ada alat/koleksi yang sedang dipinjam.</td></tr>';
-    }
-
-    // 4. SOP & Modul dengan Cover Gambar + Tombol Preview/Baca & Unduh (Items #11 & #12)
-    var sopL = document.getElementById('publicSopList');
-    if (sopL) {
-      sopL.innerHTML = (d.sop || []).length ? d.sop.map(function (s) {
-        var cov = s.cover_url ? '<img src="' + esc(s.cover_url) + '" class="doc-cover-thumb" alt="Cover SOP" />' : '<div class="doc-cover-placeholder"><i class="fas fa-file-contract"></i></div>';
-        return '<li class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="d-flex align-items-center gap-2">' + cov + '<div><b>' + esc(s.judul) + '</b><div class="small text-muted">' + esc(s.kategori) + '</div></div></div><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="openDocReaderModal(\'' + esc(s.judul).replace(/'/g, '') + '\',\'SOP · ' + esc(s.kategori).replace(/'/g, '') + '\',\'' + esc(s.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a class="btn btn-sm btn-outline-primary rounded-pill" href="' + esc(s.file) + '" target="_blank" rel="noopener"><i class="fas fa-download"></i></a></div></li>';
-      }).join('') : '<li class="text-muted small py-2">Belum ada dokumen SOP.</li>';
-    }
-    var modL = document.getElementById('publicModulList');
-    if (modL) {
-      modL.innerHTML = (d.modul || []).length ? d.modul.map(function (m) {
-        var cov = m.cover_url ? '<img src="' + esc(m.cover_url) + '" class="doc-cover-thumb" alt="Cover Modul" />' : '<div class="doc-cover-placeholder"><i class="fas fa-book-open"></i></div>';
-        return '<li class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom"><div class="d-flex align-items-center gap-2">' + cov + '<div><b>' + esc(m.nama_modul) + '</b><div class="small text-muted">' + esc(m.mata_kuliah) + ' · Smt ' + esc(m.semester) + '</div></div></div><div class="d-flex gap-1 flex-shrink-0"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="openDocReaderModal(\'' + esc(m.nama_modul).replace(/'/g, '') + '\',\'' + esc(m.mata_kuliah).replace(/'/g, '') + ' · Smt ' + esc(m.semester) + '\',\'' + esc(m.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a class="btn btn-sm btn-outline-primary rounded-pill" href="' + esc(m.file) + '" target="_blank" rel="noopener"><i class="fas fa-download"></i></a></div></li>';
-      }).join('') : '<li class="text-muted small py-2">Belum ada modul praktikum.</li>';
-    }
+    win.renderPublicSection('', false);
   }
 
   // === MASUK KE BACK OFFICE APP SHELL ===
@@ -741,6 +938,7 @@
     var hashPg = extractPageFromHash();
     var startPage = isAllowedPageId(hashPg) ? hashPg : 'dashboard';
     showPage(startPage, document.querySelector('[data-page="' + startPage + '"]'), false, { replaceHistory: true });
+    maybeShowPopupPengumuman('back');
 
     // Idle Prefetch 3 menu utama per peran (gas-scale-turbo2 §4.4)
     var prefetchList = isAdmin
@@ -891,7 +1089,8 @@
     } else if (pageId === 'approval') {
       Q('approval.list', {}, opts).then(function (rows) {
         if (seq !== State.navSeq || !rows) return;
-        renderTableApproval(rows);
+        State.cacheLists.Approval = rows;
+        win.filterApprovalTable(false);
       });
     } else if (pageId === 'kegiatan') {
       Q('data.list', { sheet: 'KegiatanLab' }, opts).then(function (rows) {
@@ -1036,24 +1235,37 @@
   }
   win.statusBadge = statusBadge;
 
-  function renderTableLab(rows) {
+  win.filterLabTable = function (resetPage) {
+    var q = String((document.getElementById('searchLab') || {}).value || '').toLowerCase().trim();
     var isAdmin = State.user && State.user.role === 'Admin';
-    document.getElementById('tblDataLab').innerHTML = rows.length ? rows.map(function (r) {
+    var rows = (State.cacheLists.Laboratorium || []).filter(function (r) {
+      return !q || (String(r.nama) + ' ' + String(r.lokasi) + ' ' + String(r.pic) + ' ' + String(r.deskripsi || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = SilabPager.slice('bo_lab', rows, {
+      defaultSize: 10, containerId: 'pagerLab', unit: 'ruang lab',
+      resetPage: !!resetPage, renderFn: function () { win.filterLabTable(false); }
+    });
+    document.getElementById('tblDataLab').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var imgs = parseLabImages(r);
       var galBtn = '<button class="btn btn-sm btn-outline-info me-1" title="Lihat Galeri Foto" onclick="openLabGalleryPreview(\'' + esc(r.id) + '\')"><i class="fas fa-images"></i> ' + imgs.length + '</button>';
       var act = isAdmin ? '<td>' + galBtn + '<button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'lab\',\'' + esc(r.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'Laboratorium\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button></td>' : '';
       return '<tr><td><b>' + esc(r.nama) + '</b><div class="small text-muted">' + esc(r.deskripsi || '') + '</div></td><td>' + esc(r.lokasi) + '</td><td>' + esc(r.kapasitas) + ' org</td><td>' + esc(r.pic) + '</td><td>' + statusBadge(r.status) + '</td>' + act + '</tr>';
     }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada data laboratorium.</td></tr>';
-  }
+  };
+  function renderTableLab(rows) { State.cacheLists.Laboratorium = rows || []; win.filterLabTable(false); }
 
-  win.filterInventarisTable = function () {
-    var q = String((document.getElementById('searchAlat') || {}).value || '').toLowerCase();
+  win.filterInventarisTable = function (resetPage) {
+    var q = String((document.getElementById('searchAlat') || {}).value || '').toLowerCase().trim();
     var k = String((document.getElementById('filterKondisi') || {}).value || '');
     var isAdmin = State.user && State.user.role === 'Admin';
     var rows = (State.cacheLists.Inventaris || []).filter(function (r) {
-      return (!q || String(r.nama_barang).toLowerCase().indexOf(q) !== -1 || String(r.kode_barang).toLowerCase().indexOf(q) !== -1) && (!k || r.kondisi === k);
+      return (!q || (String(r.nama_barang) + ' ' + String(r.kode_barang) + ' ' + String(r.kategori) + ' ' + String(r.lokasi_simpan)).toLowerCase().indexOf(q) !== -1) && (!k || r.kondisi === k);
     });
-    document.getElementById('tblInventaris').innerHTML = rows.length ? rows.map(function (r) {
+    var pg = SilabPager.slice('bo_alat', rows, {
+      defaultSize: 10, containerId: 'pagerInventaris', unit: 'alat',
+      resetPage: !!resetPage, renderFn: function () { win.filterInventarisTable(false); }
+    });
+    document.getElementById('tblInventaris').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var st = getStokInfo(r);
       var stokHtml = '<span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' +
         (st.tersedia > 0 ? ('Tersedia: ' + st.tersedia + ' / ' + st.total) : ('Habis (0 / ' + st.total + ')')) +
@@ -1074,14 +1286,18 @@
     }).join('') : '<tr><td colspan="8" class="text-center text-muted py-3">Data alat tidak ditemukan.</td></tr>';
   };
 
-  win.filterKoleksiTable = function () {
-    var q = String((document.getElementById('searchKoleksi') || {}).value || '').toLowerCase();
+  win.filterKoleksiTable = function (resetPage) {
+    var q = String((document.getElementById('searchKoleksi') || {}).value || '').toLowerCase().trim();
     var k = String((document.getElementById('filterKatKoleksi') || {}).value || '');
     var isAdmin = State.user && State.user.role === 'Admin';
     var rows = (State.cacheLists.InventarisKoleksi || []).filter(function (r) {
-      return (!q || String(r.judul).toLowerCase().indexOf(q) !== -1 || String(r.kode_koleksi).toLowerCase().indexOf(q) !== -1) && (!k || r.kategori === k);
+      return (!q || (String(r.judul) + ' ' + String(r.kode_koleksi) + ' ' + String(r.pengarang) + ' ' + String(r.tahun)).toLowerCase().indexOf(q) !== -1) && (!k || r.kategori === k);
     });
-    document.getElementById('tblInventarisKoleksi').innerHTML = rows.length ? rows.map(function (r) {
+    var pg = SilabPager.slice('bo_koleksi', rows, {
+      defaultSize: 10, containerId: 'pagerKoleksi', unit: 'koleksi',
+      resetPage: !!resetPage, renderFn: function () { win.filterKoleksiTable(false); }
+    });
+    document.getElementById('tblInventarisKoleksi').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var st = getStokInfo(r);
       var stokHtml = '<span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' +
         (st.tersedia > 0 ? ('Tersedia: ' + st.tersedia + ' / ' + st.total) : ('Habis (0 / ' + st.total + ')')) + '</span>' +
@@ -1101,45 +1317,90 @@
     }).join('') : '<tr><td colspan="9" class="text-center text-muted py-3">Data koleksi tidak ditemukan.</td></tr>';
   };
 
-  function renderTablePinjamLab(rows) {
+  win.filterPinjamLabTable = function (resetPage) {
+    var rows = State.cacheLists.PeminjamanLab || [];
     var isAdmin = State.user && State.user.role === 'Admin';
-    var mine = isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); });
-    document.getElementById('tblPinjamLab').innerHTML = mine.length ? mine.slice().reverse().map(function (r) {
+    var q = String((document.getElementById('searchPinjamLab') || {}).value || '').toLowerCase().trim();
+    var stF = String((document.getElementById('filterStatusPinjamLab') || {}).value || '');
+    var mine = (isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); }))
+      .slice().reverse().filter(function (r) {
+        return (!stF || r.status === stF) &&
+          (!q || (String(r.tanggal) + ' ' + String(r.lab_id) + ' ' + String(r.mata_kuliah) + ' ' + String(r.nama_peminjam) + ' ' + String(r.nomor_surat || '') + ' ' + String(r.kode_bukti || '')).toLowerCase().indexOf(q) !== -1);
+      });
+    var pg = SilabPager.slice('bo_pinjamlab', mine, {
+      defaultSize: 10, containerId: 'pagerPinjamLab', unit: 'pengajuan',
+      resetPage: !!resetPage, renderFn: function () { win.filterPinjamLabTable(false); }
+    });
+    document.getElementById('tblPinjamLab').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var canDel = isAdmin || r.status === 'Pending';
       return '<tr><td><b>' + esc(r.tanggal) + '</b><div class="small text-muted">' + esc(r.jam_mulai) + ' - ' + esc(r.jam_selesai) + '</div></td><td>' + esc(r.lab_id) + '</td><td>' + esc(r.mata_kuliah) + '<div class="small text-muted">' + esc(r.dosen_asisten) + '</div></td><td>' + esc(r.nama_peminjam) + '</td><td><div class="small font-monospace fw-bold">' + esc(r.nomor_surat || r.kode_bukti || '-') + '</div><code class="small">' + esc(r.kode_bukti || '') + '</code></td><td>' + statusBadge(r.status) + '</td><td><button class="btn btn-sm btn-outline-primary me-1" title="Bukti Pengajuan & QR" onclick="openBuktiStruk(\'PeminjamanLab\',\'' + esc(r.id) + '\')"><i class="fas fa-ticket"></i></button>' + (canDel ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'PeminjamanLab\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>' : '') + '</td></tr>';
     }).join('') : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada pengajuan peminjaman ruang lab.</td></tr>';
-  }
+  };
+  function renderTablePinjamLab(rows) { State.cacheLists.PeminjamanLab = rows || []; win.filterPinjamLabTable(false); }
 
-  function renderTablePinjamAlat(rows) {
+  win.filterPinjamAlatTable = function (resetPage) {
+    var rows = State.cacheLists.PeminjamanAlat || [];
     var isAdmin = State.user && State.user.role === 'Admin';
-    var mine = isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); });
-    document.getElementById('tblPinjamAlat').innerHTML = mine.length ? mine.slice().reverse().map(function (r) {
+    var q = String((document.getElementById('searchPinjamAlat') || {}).value || '').toLowerCase().trim();
+    var stF = String((document.getElementById('filterStatusPinjamAlat') || {}).value || '');
+    var mine = (isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); }))
+      .slice().reverse().filter(function (r) {
+        return (!stF || r.status === stF) &&
+          (!q || (String(r.barang_id) + ' ' + String(r.nama_peminjam) + ' ' + String(r.nomor_surat || '') + ' ' + String(r.kode_bukti || '') + ' ' + String(r.tanggal_pinjam)).toLowerCase().indexOf(q) !== -1);
+      });
+    var pg = SilabPager.slice('bo_pinjamalat', mine, {
+      defaultSize: 10, containerId: 'pagerPinjamAlat', unit: 'peminjaman',
+      resetPage: !!resetPage, renderFn: function () { win.filterPinjamAlatTable(false); }
+    });
+    document.getElementById('tblPinjamAlat').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var retBtn = (isAdmin && r.status === 'Dipinjam') ? '<button class="btn btn-sm btn-outline-success me-1" title="Tandai Kembali" onclick="markReturned(\'PeminjamanAlat\',\'' + esc(r.id) + '\')"><i class="fas fa-check"></i></button>' : '';
       var canDel = isAdmin || r.status === 'Pending';
       return '<tr><td><b>' + esc(r.barang_id) + '</b><div class="small font-monospace text-muted">' + esc(r.nomor_surat || r.kode_bukti || '') + '</div></td><td>' + esc(r.jumlah) + '</td><td>' + esc(r.tanggal_pinjam) + '</td><td>' + esc(r.tanggal_kembali) + '</td><td>' + esc(r.nama_peminjam) + '</td><td>' + statusBadge(r.status) + '</td><td><button class="btn btn-sm btn-outline-primary me-1" title="Bukti Peminjaman & QR" onclick="openBuktiStruk(\'PeminjamanAlat\',\'' + esc(r.id) + '\')"><i class="fas fa-ticket"></i></button>' + retBtn + (canDel ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'PeminjamanAlat\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>' : '') + '</td></tr>';
     }).join('') : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada peminjaman alat.</td></tr>';
-  }
+  };
+  function renderTablePinjamAlat(rows) { State.cacheLists.PeminjamanAlat = rows || []; win.filterPinjamAlatTable(false); }
 
-  function renderTablePinjamKoleksi(rows) {
+  win.filterPinjamKoleksiTable = function (resetPage) {
+    var rows = State.cacheLists.PeminjamanKoleksi || [];
     var isAdmin = State.user && State.user.role === 'Admin';
-    var mine = isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); });
-    document.getElementById('tblPinjamKoleksi').innerHTML = mine.length ? mine.slice().reverse().map(function (r) {
+    var q = String((document.getElementById('searchPinjamKoleksi') || {}).value || '').toLowerCase().trim();
+    var stF = String((document.getElementById('filterStatusPinjamKoleksi') || {}).value || '');
+    var mine = (isAdmin ? rows : rows.filter(function (r) { return String(r.user_id).toLowerCase() === String(State.user.username).toLowerCase(); }))
+      .slice().reverse().filter(function (r) {
+        return (!stF || r.status === stF) &&
+          (!q || (String(r.koleksi_id) + ' ' + String(r.nama_peminjam) + ' ' + String(r.nomor_surat || '') + ' ' + String(r.kode_bukti || '') + ' ' + String(r.tanggal_pinjam)).toLowerCase().indexOf(q) !== -1);
+      });
+    var pg = SilabPager.slice('bo_pinjamkoleksi', mine, {
+      defaultSize: 10, containerId: 'pagerPinjamKoleksi', unit: 'peminjaman',
+      resetPage: !!resetPage, renderFn: function () { win.filterPinjamKoleksiTable(false); }
+    });
+    document.getElementById('tblPinjamKoleksi').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var retBtn = (isAdmin && r.status === 'Dipinjam') ? '<button class="btn btn-sm btn-outline-success me-1" title="Tandai Kembali" onclick="markReturned(\'PeminjamanKoleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-check"></i></button>' : '';
       var canDel = isAdmin || r.status === 'Pending';
       return '<tr><td><b>' + esc(r.koleksi_id) + '</b><div class="small font-monospace text-muted">' + esc(r.nomor_surat || r.kode_bukti || '') + '</div></td><td>' + esc(r.jumlah) + '</td><td>' + esc(r.tanggal_pinjam) + '</td><td>' + esc(r.tanggal_kembali) + '</td><td>' + esc(r.nama_peminjam) + '</td><td>' + statusBadge(r.status) + '</td><td><button class="btn btn-sm btn-outline-primary me-1" title="Bukti Peminjaman & QR" onclick="openBuktiStruk(\'PeminjamanKoleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-ticket"></i></button>' + retBtn + (canDel ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'PeminjamanKoleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>' : '') + '</td></tr>';
     }).join('') : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada peminjaman koleksi.</td></tr>';
-  }
+  };
+  function renderTablePinjamKoleksi(rows) { State.cacheLists.PeminjamanKoleksi = rows || []; win.filterPinjamKoleksiTable(false); }
 
-  function renderTableApproval(rows) {
-    var bp = document.getElementById('badgePending'); if (bp) bp.textContent = rows.length;
-    document.getElementById('tblApproval').innerHTML = rows.length ? rows.map(function (r) {
+  win.filterApprovalTable = function (resetPage) {
+    var allRows = State.cacheLists.Approval || [];
+    var bp = document.getElementById('badgePending'); if (bp) bp.textContent = allRows.length;
+    var q = String((document.getElementById('searchApproval') || {}).value || '').toLowerCase().trim();
+    var filtered = allRows.filter(function (r) {
+      return !q || (String(r.lab_id || r.barang_id || r.koleksi_id || '') + ' ' + String(r.nama_peminjam || '') + ' ' + String(r.mata_kuliah || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = SilabPager.slice('bo_approval', filtered, {
+      defaultSize: 10, containerId: 'pagerApproval', unit: 'antrean',
+      resetPage: !!resetPage, renderFn: function () { win.filterApprovalTable(false); }
+    });
+    document.getElementById('tblApproval').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var jenis = r.sheet === 'PeminjamanLab' ? 'Ruang Lab' : (r.sheet === 'PeminjamanAlat' ? 'Alat' : 'Koleksi');
       var item = r.lab_id || r.barang_id || r.koleksi_id;
       var periode = r.tanggal ? (r.tanggal + ' ' + r.jam_mulai + '-' + r.jam_selesai) : (r.tanggal_pinjam + ' s/d ' + r.tanggal_kembali);
       var appStatus = r.sheet === 'PeminjamanLab' ? 'Approved' : 'Dipinjam';
       return '<tr><td><span class="badge rounded-pill pill-inuse">' + jenis + '</span></td><td><b>' + esc(item) + '</b></td><td>' + esc(r.nama_peminjam) + '<div class="small text-muted">' + esc(r.email_peminjam || '-') + '</div></td><td>' + esc(periode) + '</td><td class="small">' + esc(r.mata_kuliah || ('Jumlah: ' + r.jumlah)) + '</td><td><button class="btn btn-sm btn-success me-1" onclick="processApprovalUI(\'' + r.sheet + '\',\'' + esc(r.id) + '\',\'' + appStatus + '\')"><i class="fas fa-check me-1"></i>Setujui</button><button class="btn btn-sm btn-outline-danger" onclick="processApprovalUI(\'' + r.sheet + '\',\'' + esc(r.id) + '\',\'Rejected\')"><i class="fas fa-xmark me-1"></i>Tolak</button></td></tr>';
     }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada antrean persetujuan pending.</td></tr>';
-  }
+  };
 
   win.processApprovalUI = function (sheet, id, status) {
     Swal.fire({
@@ -1175,38 +1436,76 @@
     }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
   };
 
-  function renderTableKegiatan(rows) {
+  win.filterKegiatanTable = function (resetPage) {
+    var q = String((document.getElementById('searchKegiatan') || {}).value || '').toLowerCase().trim();
     var isAdmin = State.user && State.user.role === 'Admin';
-    document.getElementById('tblKegiatan').innerHTML = rows.length ? rows.slice().reverse().map(function (r) {
+    var rows = (State.cacheLists.KegiatanLab || []).slice().reverse().filter(function (r) {
+      return !q || (String(r.tanggal) + ' ' + String(r.mata_kuliah) + ' ' + String(r.dosen_asisten) + ' ' + String(r.topik_praktikum)).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = SilabPager.slice('bo_kegiatan', rows, {
+      defaultSize: 10, containerId: 'pagerKegiatan', unit: 'kegiatan',
+      resetPage: !!resetPage, renderFn: function () { win.filterKegiatanTable(false); }
+    });
+    document.getElementById('tblKegiatan').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var links = (r.dokumentasi ? '<a href="' + esc(r.dokumentasi) + '" target="_blank" class="btn btn-sm btn-outline-info me-1">Foto</a>' : '') + (r.file_laporan ? '<a href="' + esc(r.file_laporan) + '" target="_blank" class="btn btn-sm btn-outline-primary">Laporan</a>' : '');
       var act = isAdmin ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'KegiatanLab\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>' : '-';
       return '<tr><td>' + esc(r.tanggal) + '</td><td><b>' + esc(r.mata_kuliah) + '</b></td><td>' + esc(r.dosen_asisten) + '</td><td>' + esc(r.topik_praktikum) + '</td><td>' + (links || '-') + '</td><td>' + act + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada laporan kegiatan.</td></tr>';
-  }
+  };
+  function renderTableKegiatan(rows) { State.cacheLists.KegiatanLab = rows || []; win.filterKegiatanTable(false); }
 
-  function renderTableSOP(rows) {
+  win.filterSOPTable = function (resetPage) {
+    var q = String((document.getElementById('searchSOP') || {}).value || '').toLowerCase().trim();
     var isAdmin = State.user && State.user.role === 'Admin';
-    document.getElementById('tblSOP').innerHTML = rows.length ? rows.map(function (r) {
+    var rows = (State.cacheLists.SOP || []).filter(function (r) {
+      return !q || (String(r.judul) + ' ' + String(r.kategori) + ' ' + String(r.deskripsi || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = SilabPager.slice('bo_sop', rows, {
+      defaultSize: 10, containerId: 'pagerSOP', unit: 'SOP',
+      resetPage: !!resetPage, renderFn: function () { win.filterSOPTable(false); }
+    });
+    document.getElementById('tblSOP').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var cov = r.cover_url ? '<img src="' + esc(r.cover_url) + '" class="doc-cover-thumb me-2" alt="" />' : '<div class="doc-cover-placeholder me-2"><i class="fas fa-file-contract"></i></div>';
       var act = isAdmin ? '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'sop\',\'' + esc(r.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'SOP\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button></td>' : '';
       return '<tr><td><div class="d-flex align-items-center">' + cov + '<b>' + esc(r.judul) + '</b></div></td><td>' + esc(r.kategori) + '</td><td class="small">' + esc(r.deskripsi) + '</td><td><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill me-1" onclick="openDocReaderModal(\'' + esc(r.judul).replace(/'/g, '') + '\',\'SOP · ' + esc(r.kategori).replace(/'/g, '') + '\',\'' + esc(r.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a href="' + esc(r.file) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill"><i class="fas fa-download"></i></a></td>' + act + '</tr>';
     }).join('') : '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada SOP.</td></tr>';
-  }
+  };
+  function renderTableSOP(rows) { State.cacheLists.SOP = rows || []; win.filterSOPTable(false); }
 
-  function renderTableModul(rows) {
+  win.filterModulTable = function (resetPage) {
+    var q = String((document.getElementById('searchModul') || {}).value || '').toLowerCase().trim();
     var isAdmin = State.user && State.user.role === 'Admin';
-    document.getElementById('tblModul').innerHTML = rows.length ? rows.map(function (r) {
+    var rows = (State.cacheLists.ModulPraktikum || []).filter(function (r) {
+      return !q || (String(r.nama_modul) + ' ' + String(r.mata_kuliah) + ' smt ' + String(r.semester)).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = SilabPager.slice('bo_modul', rows, {
+      defaultSize: 10, containerId: 'pagerModul', unit: 'modul',
+      resetPage: !!resetPage, renderFn: function () { win.filterModulTable(false); }
+    });
+    document.getElementById('tblModul').innerHTML = pg.items.length ? pg.items.map(function (r) {
       var cov = r.cover_url ? '<img src="' + esc(r.cover_url) + '" class="doc-cover-thumb me-2" alt="" />' : '<div class="doc-cover-placeholder me-2"><i class="fas fa-book-open"></i></div>';
       var act = isAdmin ? '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'modul\',\'' + esc(r.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'ModulPraktikum\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button></td>' : '';
       return '<tr><td><div class="d-flex align-items-center">' + cov + '<b>' + esc(r.nama_modul) + '</b></div></td><td>' + esc(r.mata_kuliah) + '</td><td>Smt ' + esc(r.semester) + '</td><td><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill me-1" onclick="openDocReaderModal(\'' + esc(r.nama_modul).replace(/'/g, '') + '\',\'' + esc(r.mata_kuliah).replace(/'/g, '') + ' · Smt ' + esc(r.semester) + '\',\'' + esc(r.file) + '\')"><i class="fas fa-eye me-1"></i>Preview</button><a href="' + esc(r.file) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill"><i class="fas fa-download"></i></a></td>' + act + '</tr>';
     }).join('') : '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada modul praktikum.</td></tr>';
-  }
+  };
+  function renderTableModul(rows) { State.cacheLists.ModulPraktikum = rows || []; win.filterModulTable(false); }
 
-  function renderTableUsers(rows) {
-    document.getElementById('tblUsers').innerHTML = rows.length ? rows.map(function (r) {
+  win.filterUsersTable = function (resetPage) {
+    var q = String((document.getElementById('searchUsers') || {}).value || '').toLowerCase().trim();
+    var roleF = String((document.getElementById('filterRoleUsers') || {}).value || '');
+    var rows = (State.cacheLists.Users || []).filter(function (r) {
+      return (!roleF || String(r.role || '').toLowerCase() === roleF.toLowerCase()) &&
+        (!q || (String(r.username) + ' ' + String(r.fullname) + ' ' + String(r.email || '') + ' ' + String(r.no_wa || '') + ' ' + String(r.role || '')).toLowerCase().indexOf(q) !== -1);
+    });
+    var pg = SilabPager.slice('bo_users', rows, {
+      defaultSize: 10, containerId: 'pagerUsers', unit: 'pengguna',
+      resetPage: !!resetPage, renderFn: function () { win.filterUsersTable(false); }
+    });
+    document.getElementById('tblUsers').innerHTML = pg.items.length ? pg.items.map(function (r) {
       return '<tr><td><code>' + esc(r.username) + '</code></td><td><b>' + esc(r.fullname) + '</b></td><td class="small">' + esc(r.email || '-') + '<br><span class="text-muted">' + esc(r.no_wa || '') + '</span></td><td>' + statusBadge(r.role) + '</td><td><button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'user\',\'' + esc(r.username) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'Users\',\'' + esc(r.username) + '\')"><i class="fas fa-trash"></i></button></td></tr>';
-    }).join('') : '<tr><td colspan="5" class="text-center text-muted py-3">Belum ada data user.</td></tr>';
-  }
+    }).join('') : '<tr><td colspan="5" class="text-center text-muted py-3">Data pengguna tidak ditemukan.</td></tr>';
+  };
+  function renderTableUsers(rows) { State.cacheLists.Users = rows || []; win.filterUsersTable(false); }
 
   // === MODALS & SAVE ENTITY (1-CALL WRITE + REFRESH VIA _sesudah!) ===
   function openModalById(id) {
@@ -1514,7 +1813,208 @@
     setV('kopTtdNama', s.kop_ttd_nama || 'Kepala Laboratorium');
     setV('kopTtdNip', s.kop_ttd_nip || 'NIP. -');
     if (win.previewKopLaporan) win.previewKopLaporan();
+
+    // Pop-Up Pengumuman Frontoffice & Backoffice (v2.2.0)
+    var elPf = document.getElementById('popupFrontAktif');
+    if (elPf) elPf.checked = String(s.popup_front_aktif || 'TIDAK').toUpperCase() === 'YA';
+    var elPb = document.getElementById('popupBackAktif');
+    if (elPb) elPb.checked = String(s.popup_back_aktif || 'TIDAK').toUpperCase() === 'YA';
+    setV('popupMode', s.popup_mode || 'image_text');
+    setV('popupGambarUrl', s.popup_gambar_url || '');
+    setImg('prevPopupImg', s.popup_gambar_url || '');
+    setV('popupJudul', s.popup_judul || '');
+    setV('popupIsi', s.popup_isi || '');
+    setV('popupCtaLabel', s.popup_cta_label || '');
+    setV('popupCtaUrl', s.popup_cta_url || '');
+    win.togglePopupModeFields();
   }
+
+  // === POP-UP PENGUMUMAN FRONTOFFICE & BACKOFFICE (v2.2.0) ===
+  var _activePopupCtx = null;
+
+  win.togglePopupModeFields = function () {
+    var mode = (document.getElementById('popupMode') || {}).value || 'image_text';
+    var box = document.getElementById('popupTextFieldsBox');
+    if (box) box.classList.toggle('d-none', mode === 'image_only');
+  };
+
+  function showPopupPengumumanModal(cfg, scope, isPreview) {
+    if (!cfg) return;
+    var mode = cfg.popup_mode || 'image_text';
+    var imgUrl = String(cfg.popup_gambar_url || '').trim();
+    var judul = String(cfg.popup_judul || '').trim();
+    var isi = String(cfg.popup_isi || '').trim();
+    var ctaLabel = String(cfg.popup_cta_label || '').trim();
+    var ctaUrl = String(cfg.popup_cta_url || '').trim();
+
+    if (mode === 'image_only' && !imgUrl) return;
+    if (mode !== 'image_only' && !imgUrl && !judul && !isi) return;
+
+    var ctaHtml = (ctaUrl && /^https?:\/\//i.test(ctaUrl))
+      ? '<a href="' + esc(ctaUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-uin btn-sm rounded-pill px-4 mt-3"><i class="fas fa-arrow-up-right-from-square me-1"></i>' + esc(ctaLabel || 'Lihat Informasi') + '</a>'
+      : '';
+
+    var bodyHtml = '';
+    if (mode === 'image_only') {
+      bodyHtml = '<img src="' + esc(imgUrl) + '" class="popup-poster-only-img" alt="Pengumuman Laboratorium" />' +
+        (ctaHtml ? '<div class="p-3 text-center bg-body-tertiary">' + ctaHtml + '</div>' : '');
+    } else {
+      bodyHtml =
+        (imgUrl ? '<img src="' + esc(imgUrl) + '" class="popup-banner-img" alt="Poster Pengumuman" />' : '') +
+        '<div class="p-4">' +
+          '<div class="mb-2"><span class="badge rounded-pill pill-inuse"><i class="fas fa-bullhorn me-1"></i>Pengumuman Resmi</span></div>' +
+          (judul ? '<h5 class="fw-bold text-main mb-2">' + esc(judul) + '</h5>' : '') +
+          (isi ? '<div class="popup-announce-text">' + esc(isi) + '</div>' : '') +
+          (ctaHtml ? '<div>' + ctaHtml + '</div>' : '') +
+        '</div>';
+    }
+
+    var bodyEl = document.getElementById('popupModalBody');
+    if (bodyEl) bodyEl.innerHTML = bodyHtml;
+    var chk = document.getElementById('popupDontShowAgain');
+    if (chk) {
+      chk.checked = false;
+      chk.disabled = !!isPreview;
+    }
+    _activePopupCtx = { scope: scope, versi: String(cfg.popup_versi || '1'), isPreview: !!isPreview };
+    openModalById('modalPopupPengumuman');
+  }
+
+  function maybeShowPopupPengumuman(scope) {
+    var s = State.settings || {};
+    var aktifKey = scope === 'front' ? 'popup_front_aktif' : 'popup_back_aktif';
+    if (String(s[aktifKey] || 'TIDAK').toUpperCase() !== 'YA') return;
+    if (scope === 'front' && document.getElementById('loginPage').classList.contains('d-none')) return;
+    if (scope === 'back' && document.getElementById('mainApp').classList.contains('d-none')) return;
+
+    var ver = String(s.popup_versi || '1');
+    var dismissKey = 'silab_popup_hide_' + scope + '_' + ver;
+    var sessKey = 'silab_popup_seen_' + scope + '_' + ver;
+    if (SafeStore.getL(dismissKey) === '1' || SafeStore.getS(sessKey) === '1') return;
+
+    SafeStore.setS(sessKey, '1');
+    setTimeout(function () { showPopupPengumumanModal(s, scope, false); }, 350);
+  }
+
+  win.closePopupPengumumanUI = function () {
+    var chk = document.getElementById('popupDontShowAgain');
+    if (_activePopupCtx && !_activePopupCtx.isPreview && chk && chk.checked) {
+      SafeStore.setL('silab_popup_hide_' + _activePopupCtx.scope + '_' + _activePopupCtx.versi, '1');
+    }
+    hideModalById('modalPopupPengumuman');
+  };
+
+  win.previewPopupPengumumanUI = function () {
+    var val = function (id) { return (document.getElementById(id) || {}).value || ''; };
+    var cfg = {
+      popup_mode: val('popupMode') || 'image_text',
+      popup_gambar_url: val('popupGambarUrl').trim(),
+      popup_judul: val('popupJudul').trim(),
+      popup_isi: val('popupIsi').trim(),
+      popup_cta_label: val('popupCtaLabel').trim(),
+      popup_cta_url: val('popupCtaUrl').trim(),
+      popup_versi: 'preview'
+    };
+    if (cfg.popup_mode === 'image_only' && !cfg.popup_gambar_url) {
+      toast('Unggah atau isi URL gambar poster terlebih dahulu untuk mode Gambar Saja.', 'warning');
+      return;
+    }
+    if (!cfg.popup_gambar_url && !cfg.popup_judul && !cfg.popup_isi) {
+      toast('Isi minimal gambar atau judul/teks pengumuman untuk pratinjau.', 'warning');
+      return;
+    }
+    showPopupPengumumanModal(cfg, 'preview', true);
+  };
+
+  win.savePopupPengumumanUI = function () {
+    var val = function (id) { return (document.getElementById(id) || {}).value || ''; };
+    var frontOn = !!(document.getElementById('popupFrontAktif') || {}).checked;
+    var backOn = !!(document.getElementById('popupBackAktif') || {}).checked;
+    var mode = val('popupMode') || 'image_text';
+    var imgUrl = val('popupGambarUrl').trim();
+    if ((frontOn || backOn) && mode === 'image_only' && !imgUrl) {
+      toast('Mode Gambar Saja membutuhkan URL / unggahan gambar poster.', 'warning');
+      return;
+    }
+    M('settings.save', {
+      popup_front_aktif: frontOn ? 'YA' : 'TIDAK',
+      popup_back_aktif: backOn ? 'YA' : 'TIDAK',
+      popup_mode: mode,
+      popup_judul: val('popupJudul').trim(),
+      popup_isi: val('popupIsi').trim(),
+      popup_gambar_url: imgUrl,
+      popup_cta_label: val('popupCtaLabel').trim(),
+      popup_cta_url: val('popupCtaUrl').trim(),
+      popup_versi: String(Date.now())
+    }).then(function (res) {
+      State.settings = res.settings;
+      toast('Pengaturan Pop-Up Pengumuman berhasil disimpan!');
+    }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+  };
+
+  // === MODAL RIWAYAT VERSI & CATATAN PEMBARUAN (v2.2.0) ===
+  var VERSION_CHANGELOG = [
+    {
+      ver: 'v2.2.0',
+      tag: 'Terbaru',
+      items: [
+        'Ringkas konten Frontoffice (Status Lab, Jadwal Penggunaan, Stok & Pinjaman, SOP & Modul) dengan pencarian cepat serta tombol kiri/kanan (Sebelumnya / Selengkapnya).',
+        'Penambahan kolom pencarian, pengaturan jumlah data per halaman (10 / 25 / 50 / 100 / Semua), dan paginasi bernomor di seluruh modul Backoffice (Inventaris, Peminjaman, Approval, Kegiatan, SOP, Modul, Analitik Laporan, Studio E-Sertifikat, Peserta, Manajemen Pengguna, CRM, Klasifikasi & Audit Log).',
+        'Tombol melayang Scroll-to-Top (kanan bawah) untuk kembali ke atas halaman dengan 1 klik di Frontoffice & Backoffice.',
+        'Fitur pengaturan Pop-Up Pengumuman terpisah untuk Frontoffice & Backoffice (On/Off oleh Admin, mode Gambar Saja atau Gambar & Tulisan, tombol CTA opsional & pratinjau langsung).',
+        'Penambahan modal Catatan Versi & Pembaruan (Changelog) terintegrasi di footer.'
+      ]
+    },
+    {
+      ver: 'v2.1.2',
+      items: [
+        'Perbaikan rasio logo Kop Surat PDF (skala proporsional contain agar logo tidak ketarik/stretch).',
+        'Standar ukuran & rasio responsif Banner Utama halaman depan (Desktop, Tablet, HP) dan konsistensi overlay gambar latar kotak login mode terang/gelap.',
+        'Pengaturan kustomisasi Logo / Ikon halaman Verifikasi Resmi SILabIPII.',
+        'Upgrade navigasi riwayat browser (Back & Forward / Redo) agar kembali/maju ke menu terakhir di Backoffice.'
+      ]
+    },
+    {
+      ver: 'v2.1.1',
+      items: [
+        'Perbaikan stok inventaris alat & koleksi real-time (menampilkan Tersedia / Total & Dipinjam secara akurat di seluruh modul setelah dipinjam pengguna lain).',
+        'Penambahan footer Copyright SILABIPII oleh Muhammad Alfin Ramadhan, M.A. pada Frontoffice dan Backoffice.'
+      ]
+    },
+    {
+      ver: 'v2.1.0',
+      items: [
+        'Perbaikan scroll Studio E-Sertifikat (zoom 100%), desain baru Kartu Bukti Peminjaman modern + PDF & email HTML, Klasifikasi Penomoran Baku & verifikasi E-Sertifikat khusus Kode Token.',
+        'Perbaikan login Google OAuth 2.0 setelah logout jalur darurat, pendataan arsip E-Sertifikat lampau Prodi IPII, dan auto scroll-to-top saat berpindah modul.',
+        'Kustomisasi warna tema & favicon, impor pengguna massal CSV/Excel, slider sidebar Desktop, cetak label barcode Code128 + cover & foto kerusakan inventaris.',
+        'Cover & Document Reader inline untuk SOP dan Modul Praktikum, kustomisasi gambar halaman depan, Kop Surat Laporan PDF formal, serta galeri 5 foto ruang lab.'
+      ]
+    },
+    {
+      ver: 'v2.0.0',
+      items: [
+        'Rilis arsitektur decoupled REST API GAS (TurboDB + SWR + 1-call _sesudah), Studio E-Sertifikat (Google Slides/Docs + QR HMAC), Landing Page Verifikasi Publik, Analitik Chart.js + ekspor Excel/CSV/PDF, Struk Thermal 58/80mm, Pengingat H-3/H-0, dan Wizard Migrasi v1→v2.'
+      ]
+    }
+  ];
+
+  win.openVersionChangelogModal = function () {
+    var box = document.getElementById('versionChangelogBody');
+    if (box) {
+      box.innerHTML = VERSION_CHANGELOG.map(function (rel) {
+        return '<div class="changelog-item">' +
+          '<div class="d-flex align-items-center gap-2 mb-1">' +
+            '<span class="fw-bold text-primary">' + esc(rel.ver) + '</span>' +
+            (rel.tag ? '<span class="badge rounded-pill pill-valid">' + esc(rel.tag) + '</span>' : '') +
+          '</div>' +
+          '<ul class="small text-secondary mb-0 ps-3">' +
+            rel.items.map(function (it) { return '<li class="mb-1">' + esc(it) + '</li>'; }).join('') +
+          '</ul>' +
+        '</div>';
+      }).join('');
+    }
+    openModalById('modalVersionChangelog');
+  };
 
   win.selectThemePreset = function (preset, primaryHex, accentHex) {
     document.getElementById('settingThemePreset').value = preset;
@@ -1638,6 +2138,7 @@
     applyTheme(SafeStore.getL('silab_theme') || 'light');
     initHiddenEmergencyTrigger();
     initIntentPrefetch();
+    initScrollToTopButton();
     startAdaptivePolling();
 
     // Daftarkan Service Worker PWA (hanya untuk aset statis, bukan API GAS)

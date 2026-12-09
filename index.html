@@ -69,6 +69,7 @@
         <div id="verifyLandingResult" class="mt-3"></div>
         <footer class="silab-footer silab-footer-verify">
           &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+          <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0</button>
         </footer>
       </div>
     </section>
@@ -132,6 +133,7 @@
               <div class="row g-3" id="publicLabContainer">
                 <div class="col-12"><div class="silab-skeleton" style="height: 96px;"></div></div>
               </div>
+              <div id="pubPagerLab"></div>
             </div>
 
             <!-- 2. JADWAL LAB -->
@@ -139,7 +141,7 @@
               <div class="portal-card">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                   <h6 class="fw-bold mb-0 text-main"><i class="fas fa-calendar-day me-2 text-primary"></i>Jadwal Pemakaian Ruang Lab</h6>
-                  <span class="badge bg-primary-subtle text-primary border">Jadwal Terkini</span>
+                  <input type="text" id="pubSearchJadwal" class="form-control form-control-sm" style="max-width:240px;" placeholder="Cari lab / mata kuliah / tanggal..." onkeyup="renderPublicSection('jadwal', true)" />
                 </div>
                 <div class="table-responsive">
                   <table class="table table-hover align-middle mb-0">
@@ -154,6 +156,7 @@
                     <tbody id="publicJadwalBody"></tbody>
                   </table>
                 </div>
+                <div id="pubPagerJadwal"></div>
               </div>
             </div>
 
@@ -161,8 +164,18 @@
             <div class="tab-pane fade" id="tab-stok" role="tabpanel">
               <div class="portal-card mb-3">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                  <h6 class="fw-bold mb-0 text-main"><i class="fas fa-boxes me-2 text-primary"></i>Ketersediaan Stok Alat &amp; Koleksi Laboratorium</h6>
-                  <span class="badge bg-primary-subtle text-primary border small"><i class="fas fa-image me-1"></i>Klik item untuk lihat preview</span>
+                  <div>
+                    <h6 class="fw-bold mb-0 text-main"><i class="fas fa-boxes me-2 text-primary"></i>Ketersediaan Stok Alat &amp; Koleksi</h6>
+                    <small class="text-muted"><i class="fas fa-image me-1"></i>Klik item untuk melihat preview gambar &amp; barcode</small>
+                  </div>
+                  <div class="d-flex gap-2 flex-wrap">
+                    <select id="pubFilterStokType" class="form-select form-select-sm" style="width:auto;" onchange="renderPublicSection('stok', true)">
+                      <option value="">Semua Jenis</option>
+                      <option value="alat">Alat Lab</option>
+                      <option value="koleksi">Koleksi Pustaka</option>
+                    </select>
+                    <input type="text" id="pubSearchStok" class="form-control form-control-sm" style="max-width:200px;" placeholder="Cari alat / koleksi..." onkeyup="renderPublicSection('stok', true)" />
+                  </div>
                 </div>
                 <div class="table-responsive">
                   <table class="table table-hover align-middle mb-0">
@@ -170,13 +183,14 @@
                       <tr>
                         <th>Item</th>
                         <th>Kategori</th>
-                        <th>Total Stok</th>
-                        <th>Ketersediaan</th>
+                        <th>Stok Tersedia</th>
+                        <th>Status</th>
                       </tr>
                     </thead>
                     <tbody id="publicStokBody"></tbody>
                   </table>
                 </div>
+                <div id="pubPagerStok"></div>
               </div>
               <div class="portal-card">
                 <h6 class="fw-bold mb-3 text-main"><i class="fas fa-hand-holding-hand me-2 text-warning"></i>Sedang Dipinjam Civitas</h6>
@@ -193,6 +207,7 @@
                     <tbody id="publicDipinjamBody"></tbody>
                   </table>
                 </div>
+                <div id="pubPagerDipinjam"></div>
               </div>
             </div>
 
@@ -200,15 +215,23 @@
             <div class="tab-pane fade" id="tab-dokumen" role="tabpanel">
               <div class="row g-3">
                 <div class="col-md-6">
-                  <div class="portal-card h-100">
-                    <h6 class="fw-bold text-primary mb-3"><i class="fas fa-file-pdf me-2"></i>SOP Laboratorium</h6>
-                    <ul class="doc-list-container" id="publicSopList"></ul>
+                  <div class="portal-card h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                      <h6 class="fw-bold text-primary mb-0"><i class="fas fa-file-pdf me-2"></i>SOP Laboratorium</h6>
+                      <input type="text" id="pubSearchSop" class="form-control form-control-sm" style="max-width:170px;" placeholder="Cari SOP..." onkeyup="renderPublicSection('sop', true)" />
+                    </div>
+                    <ul class="doc-list-container flex-grow-1 mb-0" id="publicSopList"></ul>
+                    <div id="pubPagerSop"></div>
                   </div>
                 </div>
                 <div class="col-md-6">
-                  <div class="portal-card h-100">
-                    <h6 class="fw-bold text-primary mb-3"><i class="fas fa-book-open me-2"></i>Modul Praktikum</h6>
-                    <ul class="doc-list-container" id="publicModulList"></ul>
+                  <div class="portal-card h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                      <h6 class="fw-bold text-primary mb-0"><i class="fas fa-book-open me-2"></i>Modul Praktikum</h6>
+                      <input type="text" id="pubSearchModul" class="form-control form-control-sm" style="max-width:170px;" placeholder="Cari modul..." onkeyup="renderPublicSection('modul', true)" />
+                    </div>
+                    <ul class="doc-list-container flex-grow-1 mb-0" id="publicModulList"></ul>
+                    <div id="pubPagerModul"></div>
                   </div>
                 </div>
               </div>
@@ -264,7 +287,7 @@
               </div>
               <!-- Pemicu tersembunyi jalur login darurat: klik 5x cepat atau Ctrl+Shift+Alt+L -->
               <span class="version-secret-badge" id="secretVersionBadge" title="Versi Aplikasi">
-                v2.0.0
+                v2.2.0
               </span>
             </div>
 
@@ -322,6 +345,7 @@
       </div>
       <footer class="silab-footer silab-footer-front">
         &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+        <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0 · Info Pembaruan</button>
       </footer>
     </section>
 
@@ -340,7 +364,7 @@
             </div>
             <div>
               <div class="sidebar-brand-title" id="sidebarBrandText">SILABIPII</div>
-              <div class="sidebar-brand-sub">UIN ANTASARI · v2.0.0</div>
+              <div class="sidebar-brand-sub">UIN ANTASARI · v2.2.0</div>
             </div>
           </a>
 
@@ -663,10 +687,10 @@
                 <div class="card p-3 mb-3">
                   <div class="row g-2 align-items-center">
                     <div class="col-md-6">
-                      <input type="text" id="searchCertEvent" class="form-control" placeholder="Cari nama atau tema kegiatan..." onkeyup="renderCertEventsTable()" />
+                      <input type="text" id="searchCertEvent" class="form-control" placeholder="Cari nama atau tema kegiatan..." onkeyup="renderCertEventsTable(true)" />
                     </div>
                     <div class="col-md-3">
-                      <select id="filterCertStatus" class="form-select" onchange="renderCertEventsTable()">
+                      <select id="filterCertStatus" class="form-select" onchange="renderCertEventsTable(true)">
                         <option value="">Semua Status</option>
                         <option value="Aktif">Aktif</option>
                         <option value="Draft">Draft</option>
@@ -698,6 +722,7 @@
                       <tbody id="tblCertEvents"></tbody>
                     </table>
                   </div>
+                  <div id="pagerCertEvents"></div>
                 </div>
               </div>
 
@@ -733,7 +758,8 @@
                 <h4 class="fw-bold mb-0">Data Ruang Laboratorium</h4>
                 <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalLab()"><i class="fas fa-plus me-1"></i> Tambah Lab</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Lab</th><th>Lokasi</th><th>Kapasitas</th><th>PIC</th><th>Status</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblDataLab"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><input type="text" id="searchLab" class="form-control" placeholder="Cari nama lab, lokasi, atau PIC..." onkeyup="filterLabTable(true)" /></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Lab</th><th>Lokasi</th><th>Kapasitas</th><th>PIC</th><th>Status</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblDataLab"></tbody></table></div><div id="pagerLab"></div></div>
             </div>
 
             <!-- PAGE: INVENTARIS ALAT & KOLEKSI -->
@@ -754,12 +780,12 @@
               </ul>
               <div class="tab-content">
                 <div class="tab-pane fade show active" id="tab-inv-alat">
-                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchAlat" class="form-control" placeholder="Cari nama atau kode alat..." onkeyup="filterInventarisTable()" /><select id="filterKondisi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterInventarisTable()"><option value="">Semua Kondisi</option><option value="Baik">Baik</option><option value="Rusak Ringan">Rusak Ringan</option><option value="Rusak Berat">Rusak Berat</option></select></div></div>
-                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th style="width:34px;"><input type="checkbox" class="form-check-input" onchange="toggleSelectAllInv('alat', this.checked)" /></th><th>Kode</th><th>Alat &amp; Cover</th><th>Kategori</th><th>Stok</th><th>Kondisi</th><th>Lokasi</th><th>Aksi</th></tr></thead><tbody id="tblInventaris"></tbody></table></div></div>
+                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchAlat" class="form-control" placeholder="Cari nama, kode, kategori, atau lokasi alat..." onkeyup="filterInventarisTable(true)" /><select id="filterKondisi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterInventarisTable(true)"><option value="">Semua Kondisi</option><option value="Baik">Baik</option><option value="Rusak Ringan">Rusak Ringan</option><option value="Rusak Berat">Rusak Berat</option></select></div></div>
+                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th style="width:34px;"><input type="checkbox" class="form-check-input" onchange="toggleSelectAllInv('alat', this.checked)" /></th><th>Kode</th><th>Alat &amp; Cover</th><th>Kategori</th><th>Stok</th><th>Kondisi</th><th>Lokasi</th><th>Aksi</th></tr></thead><tbody id="tblInventaris"></tbody></table></div><div id="pagerInventaris"></div></div>
                 </div>
                 <div class="tab-pane fade" id="tab-inv-koleksi">
-                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchKoleksi" class="form-control" placeholder="Cari judul atau kode koleksi..." onkeyup="filterKoleksiTable()" /><select id="filterKatKoleksi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterKoleksiTable()"><option value="">Semua Kategori</option><option value="Buku">Buku</option><option value="Skripsi">Skripsi</option><option value="Laporan">Laporan</option><option value="Jurnal">Jurnal</option></select></div></div>
-                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th style="width:34px;"><input type="checkbox" class="form-check-input" onchange="toggleSelectAllInv('koleksi', this.checked)" /></th><th>Kode</th><th>Koleksi &amp; Cover</th><th>Kategori</th><th>Pengarang</th><th>Tahun</th><th>Stok</th><th>Kondisi</th><th>Aksi</th></tr></thead><tbody id="tblInventarisKoleksi"></tbody></table></div></div>
+                  <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchKoleksi" class="form-control" placeholder="Cari judul, pengarang, atau kode koleksi..." onkeyup="filterKoleksiTable(true)" /><select id="filterKatKoleksi" class="form-select" style="min-width:160px;max-width:220px;" onchange="filterKoleksiTable(true)"><option value="">Semua Kategori</option><option value="Buku">Buku</option><option value="Skripsi">Skripsi</option><option value="Laporan">Laporan</option><option value="Jurnal">Jurnal</option></select></div></div>
+                  <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th style="width:34px;"><input type="checkbox" class="form-check-input" onchange="toggleSelectAllInv('koleksi', this.checked)" /></th><th>Kode</th><th>Koleksi &amp; Cover</th><th>Kategori</th><th>Pengarang</th><th>Tahun</th><th>Stok</th><th>Kondisi</th><th>Aksi</th></tr></thead><tbody id="tblInventarisKoleksi"></tbody></table></div><div id="pagerKoleksi"></div></div>
                 </div>
               </div>
             </div>
@@ -770,7 +796,8 @@
                 <h4 class="fw-bold mb-0">Pengajuan Peminjaman Ruang Lab</h4>
                 <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamLab()"><i class="fas fa-plus me-1"></i> Ajukan Jadwal</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tgl &amp; Waktu</th><th>Lab</th><th>Mata Kuliah / Acara</th><th>Peminjam</th><th>Kode Bukti</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamLab"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchPinjamLab" class="form-control" placeholder="Cari lab, mata kuliah, peminjam, atau nomor surat..." onkeyup="filterPinjamLabTable(true)" /><select id="filterStatusPinjamLab" class="form-select" style="min-width:160px;max-width:200px;" onchange="filterPinjamLabTable(true)"><option value="">Semua Status</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option></select></div></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tgl &amp; Waktu</th><th>Lab</th><th>Mata Kuliah / Acara</th><th>Peminjam</th><th>Kode Bukti</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamLab"></tbody></table></div><div id="pagerPinjamLab"></div></div>
             </div>
 
             <div id="page-pinjamalat" class="app-page d-none">
@@ -778,7 +805,8 @@
                 <h4 class="fw-bold mb-0">Peminjaman Alat Inventaris</h4>
                 <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamAlat()"><i class="fas fa-plus me-1"></i> Pinjam Alat</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Alat</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamAlat"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchPinjamAlat" class="form-control" placeholder="Cari nama alat, peminjam, atau nomor resi..." onkeyup="filterPinjamAlatTable(true)" /><select id="filterStatusPinjamAlat" class="form-select" style="min-width:160px;max-width:200px;" onchange="filterPinjamAlatTable(true)"><option value="">Semua Status</option><option value="Pending">Pending</option><option value="Dipinjam">Dipinjam</option><option value="Kembali">Kembali</option><option value="Rejected">Rejected</option></select></div></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Alat</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamAlat"></tbody></table></div><div id="pagerPinjamAlat"></div></div>
             </div>
 
             <div id="page-pinjamkoleksi" class="app-page d-none">
@@ -786,7 +814,8 @@
                 <h4 class="fw-bold mb-0">Peminjaman Bahan Koleksi</h4>
                 <button type="button" class="btn btn-uin btn-sm" onclick="openModalPinjamKoleksi()"><i class="fas fa-plus me-1"></i> Pinjam Koleksi</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul Koleksi</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamKoleksi"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchPinjamKoleksi" class="form-control" placeholder="Cari judul koleksi, peminjam, atau nomor resi..." onkeyup="filterPinjamKoleksiTable(true)" /><select id="filterStatusPinjamKoleksi" class="form-select" style="min-width:160px;max-width:200px;" onchange="filterPinjamKoleksiTable(true)"><option value="">Semua Status</option><option value="Pending">Pending</option><option value="Dipinjam">Dipinjam</option><option value="Kembali">Kembali</option><option value="Rejected">Rejected</option></select></div></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul Koleksi</th><th>Jml</th><th>Tgl Pinjam</th><th>Tenggat</th><th>Peminjam</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tblPinjamKoleksi"></tbody></table></div><div id="pagerPinjamKoleksi"></div></div>
             </div>
 
             <!-- PAGE: APPROVAL -->
@@ -797,7 +826,8 @@
                   <small class="text-muted">Menyetujui/menolak otomatis mengirim email bukti peminjaman ber-QR lewat antrean non-blocking.</small>
                 </div>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tipe</th><th>Item / Fasilitas</th><th>Peminjam</th><th>Periode</th><th>Detail</th><th>Aksi Verifikasi</th></tr></thead><tbody id="tblApproval"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><input type="text" id="searchApproval" class="form-control" placeholder="Cari peminjam, ruang lab, alat, atau koleksi..." onkeyup="filterApprovalTable(true)" /></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tipe</th><th>Item / Fasilitas</th><th>Peminjam</th><th>Periode</th><th>Detail</th><th>Aksi Verifikasi</th></tr></thead><tbody id="tblApproval"></tbody></table></div><div id="pagerApproval"></div></div>
             </div>
 
             <!-- PAGE: KEGIATAN, SOP, MODUL -->
@@ -806,7 +836,8 @@
                 <h4 class="fw-bold mb-0">Laporan Kegiatan Praktikum</h4>
                 <button type="button" class="btn btn-uin btn-sm" onclick="openModalKegiatan()"><i class="fas fa-plus me-1"></i> Input Kegiatan</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tanggal</th><th>Mata Kuliah</th><th>Dosen / Asisten</th><th>Topik Praktikum</th><th>Dokumentasi</th><th>Aksi</th></tr></thead><tbody id="tblKegiatan"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><input type="text" id="searchKegiatan" class="form-control" placeholder="Cari tanggal, mata kuliah, dosen, atau topik praktikum..." onkeyup="filterKegiatanTable(true)" /></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Tanggal</th><th>Mata Kuliah</th><th>Dosen / Asisten</th><th>Topik Praktikum</th><th>Dokumentasi</th><th>Aksi</th></tr></thead><tbody id="tblKegiatan"></tbody></table></div><div id="pagerKegiatan"></div></div>
             </div>
 
             <div id="page-sop" class="app-page d-none">
@@ -814,7 +845,8 @@
                 <h4 class="fw-bold mb-0">Standar Operasional Prosedur (SOP)</h4>
                 <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalSOP()"><i class="fas fa-plus me-1"></i> Tambah SOP</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul SOP</th><th>Kategori</th><th>Deskripsi</th><th>File</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblSOP"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><input type="text" id="searchSOP" class="form-control" placeholder="Cari judul SOP, kategori, atau deskripsi..." onkeyup="filterSOPTable(true)" /></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Judul SOP</th><th>Kategori</th><th>Deskripsi</th><th>File</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblSOP"></tbody></table></div><div id="pagerSOP"></div></div>
             </div>
 
             <div id="page-modul" class="app-page d-none">
@@ -822,7 +854,8 @@
                 <h4 class="fw-bold mb-0">Modul Praktikum Mahasiswa</h4>
                 <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalModul()"><i class="fas fa-plus me-1"></i> Tambah Modul</button>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Modul</th><th>Mata Kuliah</th><th>Semester</th><th>Unduh</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblModul"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><input type="text" id="searchModul" class="form-control" placeholder="Cari nama modul, mata kuliah, atau semester..." onkeyup="filterModulTable(true)" /></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Nama Modul</th><th>Mata Kuliah</th><th>Semester</th><th>Unduh</th><th class="admin-only d-none">Aksi</th></tr></thead><tbody id="tblModul"></tbody></table></div><div id="pagerModul"></div></div>
             </div>
 
             <!-- PAGE: ANALITIK & LAPORAN PERIODIK (CHART.JS + FILTER MINGGU/BULAN/TAHUN + EXCEL/CSV/PDF) -->
@@ -857,7 +890,7 @@
                   </div>
                   <div class="col-md-3">
                     <label class="form-label small fw-semibold text-muted">Dataset Tabel &amp; Ekspor</label>
-                    <select id="reportDatasetSelect" class="form-select" onchange="renderReportPreviewTable()">
+                    <select id="reportDatasetSelect" class="form-select" onchange="renderReportPreviewTable(true)">
                       <option value="PeminjamanLab">Peminjaman Ruang Lab</option>
                       <option value="PeminjamanAlat">Peminjaman Alat Lab</option>
                       <option value="PeminjamanKoleksi">Peminjaman Koleksi</option>
@@ -866,7 +899,7 @@
                     </select>
                   </div>
                   <div class="col-md-6 d-flex flex-wrap gap-2">
-                    <input type="text" id="reportSearchInput" class="form-control flex-grow-1" style="min-width:180px;" placeholder="Filter kata kunci di tabel..." onkeyup="renderReportPreviewTable()" />
+                    <input type="text" id="reportSearchInput" class="form-control flex-grow-1" style="min-width:180px;" placeholder="Filter kata kunci di tabel..." onkeyup="renderReportPreviewTable(true)" />
                     <button type="button" class="btn btn-success btn-sm rounded-pill px-3" onclick="exportAnalyticsData('xlsx')"><i class="fas fa-file-excel me-1"></i> Excel</button>
                     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="exportAnalyticsData('csv')"><i class="fas fa-file-csv me-1"></i> CSV</button>
                     <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="exportAnalyticsData('pdf')"><i class="fas fa-file-pdf me-1"></i> PDF</button>
@@ -902,6 +935,7 @@
                     <tbody id="reportTableBody"></tbody>
                   </table>
                 </div>
+                <div id="pagerReport"></div>
               </div>
             </div>
 
@@ -937,6 +971,7 @@
                         <tbody id="tblReminderKandidat"></tbody>
                       </table>
                     </div>
+                    <div id="pagerReminder"></div>
                   </div>
                 </div>
                 <div class="tab-pane fade" id="tab-notif-queue">
@@ -947,13 +982,17 @@
                         <tbody id="tblNotifQueue"></tbody>
                       </table>
                     </div>
+                    <div id="pagerNotifQueue"></div>
                   </div>
                 </div>
                 <div class="tab-pane fade" id="tab-crm-kontak">
                   <div class="card p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                       <h6 class="fw-bold mb-0">Direktori Kontak Dosen, Mahasiswa &amp; Peserta</h6>
-                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="syncCrmUI()"><i class="fas fa-sync me-1"></i> Sinkronkan Kontak</button>
+                      <div class="d-flex gap-2 align-items-center">
+                        <input type="text" id="searchCrm" class="form-control form-control-sm" style="max-width:210px;" placeholder="Cari nama / email / WA..." onkeyup="filterCrmTable(true)" />
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="syncCrmUI()"><i class="fas fa-sync me-1"></i> Sinkronkan Kontak</button>
+                      </div>
                     </div>
                     <div class="table-responsive">
                       <table class="table table-hover table-sm align-middle mb-0">
@@ -961,6 +1000,7 @@
                         <tbody id="tblCrmKontak"></tbody>
                       </table>
                     </div>
+                    <div id="pagerCrm"></div>
                   </div>
                 </div>
               </div>
@@ -975,15 +1015,17 @@
                   <button type="button" class="btn btn-uin btn-sm" onclick="openModalUser()"><i class="fas fa-user-plus me-1"></i> Tambah User</button>
                 </div>
               </div>
-              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Username</th><th>Nama Lengkap</th><th>Email &amp; WA</th><th>Role</th><th>Aksi</th></tr></thead><tbody id="tblUsers"></tbody></table></div></div>
+              <div class="card p-2 mb-3"><div class="d-flex flex-wrap flex-sm-nowrap gap-2"><input type="text" id="searchUsers" class="form-control" placeholder="Cari username / NIM / NIP, nama lengkap, email, atau WA..." onkeyup="filterUsersTable(true)" /><select id="filterRoleUsers" class="form-select" style="min-width:160px;max-width:210px;" onchange="filterUsersTable(true)"><option value="">Semua Role</option><option value="Admin">Super Admin</option><option value="Dosen">Dosen</option><option value="Mahasiswa">Mahasiswa</option></select></div></div>
+              <div class="card p-3"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Username</th><th>Nama Lengkap</th><th>Email &amp; WA</th><th>Role</th><th>Aksi</th></tr></thead><tbody id="tblUsers"></tbody></table></div><div id="pagerUsers"></div></div>
             </div>
 
-            <!-- PAGE: PENGATURAN, TEMA, GAMBAR DEPAN, KOP PDF, KLASIFIKASI, OAUTH, STRUK, MIGRASI & AUDIT LOG -->
+            <!-- PAGE: PENGATURAN, TEMA, POP-UP, GAMBAR DEPAN, KOP PDF, KLASIFIKASI, OAUTH, STRUK, MIGRASI & AUDIT LOG -->
             <div id="page-pengaturan" class="app-page d-none admin-only">
-              <h4 class="fw-bold mb-3">Pengaturan Web, Tema, Kop Laporan, Klasifikasi &amp; Keamanan</h4>
+              <h4 class="fw-bold mb-3">Pengaturan Web, Tema, Pop-Up, Kop Laporan, Klasifikasi &amp; Keamanan</h4>
 
               <ul class="nav nav-pills mb-3 gap-2" role="tablist">
                 <li class="nav-item"><button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-umum" type="button">Info Web &amp; Tema</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-popup" type="button"><i class="fas fa-bullhorn me-1"></i>Pop-Up Pengumuman</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-kop" type="button" onclick="previewKopLaporan()">Kop Laporan PDF</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-klasifikasi" type="button" onclick="loadKlasifikasiUI()">Klasifikasi Nomor</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-keamanan" type="button">OAuth 2.0 &amp; Darurat</button></li>
@@ -1076,6 +1118,90 @@
                   </div>
                 </div>
 
+                <!-- Tab Baru: Pop-Up Pengumuman Frontoffice & Backoffice (v2.2.0) -->
+                <div class="tab-pane fade" id="tab-set-popup">
+                  <div class="row g-4">
+                    <div class="col-lg-8">
+                      <div class="card p-4">
+                        <h6 class="fw-bold mb-1"><i class="fas fa-bullhorn text-primary me-2"></i>Pengaturan Pop-Up Pengumuman</h6>
+                        <p class="small text-muted mb-3">Aktifkan atau nonaktifkan pop-up pengumuman secara terpisah untuk <b>Halaman Depan (Frontoffice)</b> dan <b>Halaman Backoffice</b>, dengan mode <i>Gambar Saja</i> atau <i>Gambar &amp; Tulisan</i>.</p>
+                        <form id="formPopupPengumuman" onsubmit="event.preventDefault(); savePopupPengumumanUI(event); return false;">
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                              <div class="p-3 rounded-4 border bg-body-tertiary">
+                                <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input" type="checkbox" id="popupFrontAktif" />
+                                  <label class="form-check-label fw-semibold" for="popupFrontAktif">Tampilkan di Halaman Depan (Frontoffice)</label>
+                                </div>
+                                <div class="form-text">Muncul otomatis saat pengunjung membuka portal sebelum login.</div>
+                              </div>
+                            </div>
+                            <div class="col-md-6">
+                              <div class="p-3 rounded-4 border bg-body-tertiary">
+                                <div class="form-check form-switch mb-0">
+                                  <input class="form-check-input" type="checkbox" id="popupBackAktif" />
+                                  <label class="form-check-label fw-semibold" for="popupBackAktif">Tampilkan di Backoffice (Setelah Login)</label>
+                                </div>
+                                <div class="form-text">Muncul otomatis saat Super Admin, Dosen, atau Mahasiswa masuk.</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-5">
+                              <label class="form-label small fw-semibold">Mode Tampilan Pop-Up</label>
+                              <select class="form-select" id="popupMode" onchange="togglePopupModeFields()">
+                                <option value="image_text">Gambar &amp; Tulisan</option>
+                                <option value="image_only">Gambar Saja (Poster Penuh)</option>
+                              </select>
+                            </div>
+                            <div class="col-md-7">
+                              <label class="form-label small fw-semibold">Gambar / Poster Pengumuman</label>
+                              <div class="input-group">
+                                <input type="text" class="form-control" id="popupGambarUrl" placeholder="Upload / tempel URL poster pengumuman..." />
+                                <button type="button" class="btn btn-outline-primary" onclick="triggerMediaUpload('popup_announce', 'popupGambarUrl', 'prevPopupImg')"><i class="fas fa-upload me-1"></i> Upload</button>
+                              </div>
+                              <div class="form-text">Rekomendasi PNG/JPG ≤ 2MB (rasio 4:5, 1:1, atau 16:9).</div>
+                            </div>
+                          </div>
+                          <img id="prevPopupImg" class="mb-3 rounded-3 d-none" style="max-height:150px;object-fit:contain;border:1px solid var(--border-subtle);" alt="Preview Poster Pengumuman" />
+
+                          <div id="popupTextFieldsBox">
+                            <div class="mb-3">
+                              <label class="form-label small fw-semibold">Judul Pengumuman</label>
+                              <input type="text" class="form-control" id="popupJudul" placeholder="Misal: Jadwal Pemeliharaan Lab / Pengumuman Workshop IPII" />
+                            </div>
+                            <div class="mb-3">
+                              <label class="form-label small fw-semibold">Isi / Teks Pengumuman</label>
+                              <textarea class="form-control" id="popupIsi" rows="4" placeholder="Tulis informasi penting untuk sivitas akademika Prodi IPII..."></textarea>
+                            </div>
+                          </div>
+
+                          <div class="row g-2 mb-3">
+                            <div class="col-md-5"><label class="form-label small fw-semibold">Label Tombol Tautan (Opsional)</label><input type="text" class="form-control" id="popupCtaLabel" placeholder="Misal: Lihat Selengkapnya" /></div>
+                            <div class="col-md-7"><label class="form-label small fw-semibold">URL Tautan Tombol (Opsional)</label><input type="url" class="form-control" id="popupCtaUrl" placeholder="https://..." /></div>
+                          </div>
+
+                          <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-uin"><i class="fas fa-save me-1"></i> Simpan Pop-Up Pengumuman</button>
+                            <button type="button" class="btn btn-outline-primary rounded-pill px-3" onclick="previewPopupPengumumanUI()"><i class="fas fa-eye me-1"></i> Pratinjau Pop-Up</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                    <div class="col-lg-4">
+                      <div class="card p-4">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-circle-info text-primary me-2"></i>Cara Kerja Pop-Up</h6>
+                        <ul class="small text-muted ps-3 mb-0">
+                          <li class="mb-2">Setiap kali Anda klik <b>Simpan Pop-Up Pengumuman</b>, nomor versi pengumuman diperbarui otomatis sehingga pengguna yang sebelumnya mencentang <i>"Jangan tampilkan lagi"</i> akan melihat pengumuman terbaru.</li>
+                          <li class="mb-2">Mode <b>Gambar Saja</b> menampilkan poster penuh tanpa kotak teks dengan tombol tutup melayang.</li>
+                          <li>Mode <b>Gambar &amp; Tulisan</b> menampilkan poster di atas disertai judul dan narasi lengkap di bawahnya.</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Tab Baru: Kop Laporan PDF Resmi (Item #14) -->
                 <div class="tab-pane fade" id="tab-set-kop">
                   <div class="row g-4">
@@ -1127,6 +1253,7 @@
                         <tbody id="tblKlasifikasi"></tbody>
                       </table>
                     </div>
+                    <div id="pagerKlasifikasi"></div>
                   </div>
                 </div>
 
@@ -1205,11 +1332,15 @@
                 <!-- Tab 5: Audit Log -->
                 <div class="tab-pane fade" id="tab-set-audit">
                   <div class="card p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                       <h6 class="fw-bold mb-0"><i class="fas fa-clock-rotate-left text-primary me-2"></i>Log Audit Keamanan &amp; Aktivitas</h6>
-                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="loadAuditLogUI(true)"><i class="fas fa-sync"></i></button>
+                      <div class="d-flex gap-2 align-items-center">
+                        <input type="text" id="searchAudit" class="form-control form-control-sm" style="max-width:210px;" placeholder="Cari aktor / aksi..." onkeyup="filterAuditTable(true)" />
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="loadAuditLogUI(true)"><i class="fas fa-sync"></i></button>
+                      </div>
                     </div>
                     <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Detail (Teredaksi)</th></tr></thead><tbody id="tblAuditLog"></tbody></table></div>
+                    <div id="pagerAudit"></div>
                   </div>
                 </div>
               </div>
@@ -1217,6 +1348,7 @@
           </main>
           <footer class="silab-footer silab-footer-back">
             &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+            <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0 · Info Pembaruan</button>
           </footer>
         </div>
       </div>
@@ -1431,6 +1563,11 @@
               </div>
             </div>
 
+            <!-- Pencarian Peserta -->
+            <div class="mb-2">
+              <input type="text" id="searchCertParticipants" class="form-control form-control-sm" placeholder="Cari nama peserta, NIM/NIP, email, nomor sertifikat, atau token..." onkeyup="filterCertParticipantsUI(true)" />
+            </div>
+
             <!-- Tabel Peserta -->
             <div class="table-responsive">
               <table class="table table-hover table-sm align-middle mb-0">
@@ -1447,6 +1584,7 @@
                 <tbody id="tblCertParticipants"></tbody>
               </table>
             </div>
+            <div id="pagerCertParticipants"></div>
           </div>
         </div>
       </div>
@@ -1704,6 +1842,45 @@
 
     <div class="modal fade" id="modalUser" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form id="formUser" onsubmit="event.preventDefault(); saveEntity(event, 'user'); return false;"><div class="modal-header"><h5 class="modal-title fw-bold" id="modalUserTitle">Tambah Pengguna</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="userUsernameLama" /><div class="mb-3"><label class="form-label">Username / NIM / NIP</label><input type="text" class="form-control" id="userUsername" required /></div><div class="mb-3"><label class="form-label">Nama Lengkap</label><input type="text" class="form-control" id="userFullname" required /></div><div class="row"><div class="col-md-6 mb-3"><label class="form-label">Email</label><input type="email" class="form-control" id="userEmail" placeholder="email@uin-antasari.ac.id" /></div><div class="col-md-6 mb-3"><label class="form-label">No. WA (08...)</label><input type="text" class="form-control" id="userWa" placeholder="0812..." /></div></div><div class="mb-3"><label class="form-label">Role Akses</label><select class="form-select" id="userRole"><option value="Mahasiswa">Mahasiswa IPII</option><option value="Dosen">Dosen Prodi IPII</option><option value="Admin">Super Admin (Kepala Lab)</option></select></div><div class="mb-3"><label class="form-label">Password</label><input type="password" class="form-control" id="userPassword" /><div class="form-text">Kosongkan bila tidak ingin mengubah password saat edit.</div></div></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-uin">Simpan Pengguna</button></div></form></div></div></div>
 
+    <!-- Modal Pop-Up Pengumuman (Frontoffice & Backoffice — Mode Gambar Saja / Gambar + Tulisan) -->
+    <div class="modal fade" id="modalPopupPengumuman" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content popup-announce-shell" id="popupModalContent">
+          <button type="button" class="popup-close-float" onclick="closePopupPengumumanUI()" aria-label="Tutup pengumuman"><i class="fas fa-times"></i></button>
+          <div id="popupModalBody"></div>
+          <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 bg-body-tertiary">
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" id="popupDontShowAgain" />
+              <label class="form-check-label small text-muted" for="popupDontShowAgain">Jangan tampilkan lagi untuk pengumuman ini</label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="closePopupPengumumanUI()">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Riwayat Versi & Catatan Pembaruan (v2.2.0) -->
+    <div class="modal fade" id="modalVersionChangelog" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold"><i class="fas fa-code-branch text-primary me-2"></i>Catatan Versi &amp; Pembaruan SILabIPII</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body" id="versionChangelogBody"></div>
+          <div class="modal-footer">
+            <span class="me-auto small text-muted">&copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b></span>
+            <button type="button" class="btn btn-uin btn-sm" data-bs-dismiss="modal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tombol Floating Scroll ke Atas (Kanan Bawah — Frontoffice & Backoffice) -->
+    <button type="button" id="btnScrollTop" class="btn-scroll-top" onclick="scrollToTopSmooth()" title="Kembali ke atas" aria-label="Kembali ke atas">
+      <i class="fas fa-arrow-up"></i>
+    </button>
+
     <!-- External Libraries (CDN) -->
     <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -1716,11 +1893,11 @@
     <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script async defer src="https://accounts.google.com/gsi/client"></script>
 
-    <!-- SILabIPII v2.1.2 Modular App Scripts -->
-    <script defer src="js/config.js?v=2.1.2"></script>
-    <script defer src="js/turbo-api.js?v=2.1.2"></script>
-    <script defer src="js/struk-engine.js?v=2.1.2"></script>
-    <script defer src="js/app-core.js?v=2.1.2"></script>
-    <script defer src="js/app-modules.js?v=2.1.2"></script>
+    <!-- SILabIPII v2.2.0 Modular App Scripts -->
+    <script defer src="js/config.js?v=2.2.0"></script>
+    <script defer src="js/turbo-api.js?v=2.2.0"></script>
+    <script defer src="js/struk-engine.js?v=2.2.0"></script>
+    <script defer src="js/app-core.js?v=2.2.0"></script>
+    <script defer src="js/app-modules.js?v=2.2.0"></script>
   </body>
 </html>

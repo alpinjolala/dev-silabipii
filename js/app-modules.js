@@ -30,6 +30,10 @@
     klasifikasiList: [],
     barcodeItems: [],
     analyticsData: null,
+    reminderRows: [],
+    notifQueueRows: [],
+    crmRows: [],
+    auditRows: [],
     chartTrend: null,
     chartCert: null,
     currentBuktiPayload: null,
@@ -50,17 +54,21 @@
     }).catch(function (err) { toast(err.message, 'error'); });
   };
 
-  win.renderCertEventsTable = function () {
-    var q = String((document.getElementById('searchCertEvent') || {}).value || '').toLowerCase();
+  win.renderCertEventsTable = function (resetPage) {
+    var q = String((document.getElementById('searchCertEvent') || {}).value || '').toLowerCase().trim();
     var st = String((document.getElementById('filterCertStatus') || {}).value || '');
     var rows = (ModState.certEvents || []).filter(function (ev) {
       return (!q || String(ev.nama_kegiatan).toLowerCase().indexOf(q) !== -1 || String(ev.tema_kegiatan).toLowerCase().indexOf(q) !== -1) &&
         (!st || ev.status === st);
     });
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_certevents', rows, {
+      defaultSize: 10, containerId: 'pagerCertEvents', unit: 'kegiatan',
+      resetPage: !!resetPage, renderFn: function () { win.renderCertEventsTable(false); }
+    }) : { items: rows };
 
     var tbody = document.getElementById('tblCertEvents');
     if (!tbody) return;
-    tbody.innerHTML = rows.length ? rows.map(function (ev) {
+    tbody.innerHTML = pg.items.length ? pg.items.map(function (ev) {
       var s = ev.stats || { total: 0, terbit: 0, pending: 0 };
       var pct = s.total > 0 ? Math.round((s.terbit / s.total) * 100) : 0;
       var tplBadge = ev.jenis_template === 'ARSIP'
@@ -286,10 +294,21 @@
     });
   }
 
-  function renderCertParticipantsTable() {
+  win.filterCertParticipantsUI = function (resetPage) {
+    renderCertParticipantsTable(!!resetPage);
+  };
+
+  function renderCertParticipantsTable(resetPage) {
     var tbody = document.getElementById('tblCertParticipants');
-    var list = ModState.activeParticipants || [];
-    tbody.innerHTML = list.length ? list.map(function (p) {
+    var q = String((document.getElementById('searchCertParticipants') || {}).value || '').toLowerCase().trim();
+    var list = (ModState.activeParticipants || []).filter(function (p) {
+      return !q || (String(p.nama_peserta) + ' ' + String(p.identitas_nim_nip || '') + ' ' + String(p.email || '') + ' ' + String(p.nomor_sertifikat || '') + ' ' + String(p.token_validasi || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_certparticipants', list, {
+      defaultSize: 10, containerId: 'pagerCertParticipants', unit: 'peserta',
+      resetPage: !!resetPage, renderFn: function () { renderCertParticipantsTable(false); }
+    }) : { items: list };
+    tbody.innerHTML = pg.items.length ? pg.items.map(function (p) {
       var st = String(p.status_terbit || 'Pending');
       var isTerbit = st.toUpperCase() === 'TERBIT';
       var isRevoked = st.toUpperCase() === 'DICABUT';
@@ -645,11 +664,15 @@
     return { ds: ds, cols: colMap[ds] || [], rows: filtered };
   }
 
-  win.renderReportPreviewTable = function () {
+  win.renderReportPreviewTable = function (resetPage) {
     var d = getFilteredReportRows();
     document.getElementById('reportRowCount').textContent = d.rows.length;
     document.getElementById('reportTableHead').innerHTML = '<tr>' + d.cols.map(function (c) { return '<th>' + esc(c.replace(/_/g, ' ').toUpperCase()) + '</th>'; }).join('') + '</tr>';
-    document.getElementById('reportTableBody').innerHTML = d.rows.length ? d.rows.slice(0, 100).map(function (r) {
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_report', d.rows, {
+      defaultSize: 10, containerId: 'pagerReport', unit: 'baris',
+      resetPage: !!resetPage, renderFn: function () { win.renderReportPreviewTable(false); }
+    }) : { items: d.rows };
+    document.getElementById('reportTableBody').innerHTML = pg.items.length ? pg.items.map(function (r) {
       return '<tr>' + d.cols.map(function (c) { return '<td class="small">' + esc(r[c] || '-') + '</td>'; }).join('') + '</tr>';
     }).join('') : '<tr><td colspan="' + Math.max(1, d.cols.length) + '" class="text-center text-muted py-4">Tidak ada data pada periode filter ini.</td></tr>';
   };
@@ -1214,27 +1237,53 @@
   // 5. PENGINGAT PENGEMBALIAN H-3 / H-0 + NOTIFIKASI EMAIL & CRM
   // =========================================================================
 
+  function renderReminderTable() {
+    var rows = ModState.reminderRows || [];
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_reminder', rows, {
+      defaultSize: 10, containerId: 'pagerReminder', unit: 'kandidat', renderFn: renderReminderTable
+    }) : { items: rows };
+    document.getElementById('tblReminderKandidat').innerHTML = pg.items.length ? pg.items.map(function (k) {
+      var bCls = k.kategori === 'TERLAMBAT' ? 'pill-revoked' : (k.kategori === 'H-0' ? 'pill-pending' : 'pill-inuse');
+      return '<tr><td><span class="badge rounded-pill ' + bCls + '">' + esc(k.labelTempo) + '</span></td><td><b>' + esc(k.nama_peminjam) + '</b><div class="small text-muted">' + esc(k.email || 'Tanpa email') + '</div></td><td>' + esc(k.jenis) + ': <b>' + esc(k.item) + '</b></td><td>' + esc(k.jatuh_tempo) + '</td><td>' + (k.sudahDikirim ? '<span class="badge pill-valid">Sudah Diingatkan</span>' : '<span class="badge pill-pending">Siap Kirim</span>') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="text-center text-muted py-4">Tidak ada pinjaman yang jatuh tempo dalam 3 hari ke depan.</td></tr>';
+  }
+
+  function renderNotifQueueTable() {
+    var rows = ModState.notifQueueRows || [];
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_notifq', rows, {
+      defaultSize: 10, containerId: 'pagerNotifQueue', unit: 'antrean', renderFn: renderNotifQueueTable
+    }) : { items: rows };
+    document.getElementById('tblNotifQueue').innerHTML = pg.items.length ? pg.items.map(function (n) {
+      return '<tr><td class="small">' + esc(n.dibuat_pada) + '</td><td><span class="badge bg-secondary">' + esc(n.kanal) + '</span></td><td class="small"><b>' + esc(n.nama_penerima) + '</b><br>' + esc(n.tujuan) + '</td><td class="small">' + esc(n.subjek || n.event) + '</td><td>' + win.statusBadge(n.status === 'Terkirim' ? 'Aktif' : n.status) + '</td><td class="small text-muted">' + esc(n.respon || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Antrean notifikasi masih kosong.</td></tr>';
+  }
+
+  win.filterCrmTable = function (resetPage) {
+    var q = String((document.getElementById('searchCrm') || {}).value || '').toLowerCase().trim();
+    var rows = (ModState.crmRows || []).filter(function (c) {
+      return !q || (String(c.nama) + ' ' + String(c.email || '') + ' ' + String(c.no_wa || '') + ' ' + String(c.segmen || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_crm', rows, {
+      defaultSize: 10, containerId: 'pagerCrm', unit: 'kontak',
+      resetPage: !!resetPage, renderFn: function () { win.filterCrmTable(false); }
+    }) : { items: rows };
+    document.getElementById('tblCrmKontak').innerHTML = pg.items.length ? pg.items.map(function (c) {
+      return '<tr><td><b>' + esc(c.nama) + '</b></td><td class="small">' + esc(c.email || '-') + '</td><td class="small">' + esc(c.no_wa || '-') + '</td><td>' + win.statusBadge(c.segmen) + '</td><td class="small text-muted">' + esc(c.sumber) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="text-center text-muted py-4">Belum ada kontak CRM. Klik <b>Sinkronkan Kontak</b>.</td></tr>';
+  };
+
   win.loadNotifReminderPage = function (force) {
     var opts = { paksa: !!force };
     Promise.all([Q('reminder.preview', {}, opts), Q('notif.queue', {}, opts), Q('crm.list', {}, opts)]).then(function (res) {
       var rem = res[0] || { kandidat: [] };
-      var qRows = res[1] || [];
-      var crmRows = res[2] || [];
+      ModState.reminderRows = rem.kandidat || [];
+      ModState.notifQueueRows = res[1] || [];
+      ModState.crmRows = res[2] || [];
 
-      var br = document.getElementById('badgeReminder'); if (br) br.textContent = (rem.kandidat || []).length;
-
-      document.getElementById('tblReminderKandidat').innerHTML = (rem.kandidat || []).length ? rem.kandidat.map(function (k) {
-        var bCls = k.kategori === 'TERLAMBAT' ? 'pill-revoked' : (k.kategori === 'H-0' ? 'pill-pending' : 'pill-inuse');
-        return '<tr><td><span class="badge rounded-pill ' + bCls + '">' + esc(k.labelTempo) + '</span></td><td><b>' + esc(k.nama_peminjam) + '</b><div class="small text-muted">' + esc(k.email || 'Tanpa email') + '</div></td><td>' + esc(k.jenis) + ': <b>' + esc(k.item) + '</b></td><td>' + esc(k.jatuh_tempo) + '</td><td>' + (k.sudahDikirim ? '<span class="badge pill-valid">Sudah Diingatkan</span>' : '<span class="badge pill-pending">Siap Kirim</span>') + '</td></tr>';
-      }).join('') : '<tr><td colspan="5" class="text-center text-muted py-4">Tidak ada pinjaman yang jatuh tempo dalam 3 hari ke depan.</td></tr>';
-
-      document.getElementById('tblNotifQueue').innerHTML = qRows.length ? qRows.map(function (n) {
-        return '<tr><td class="small">' + esc(n.dibuat_pada) + '</td><td><span class="badge bg-secondary">' + esc(n.kanal) + '</span></td><td class="small"><b>' + esc(n.nama_penerima) + '</b><br>' + esc(n.tujuan) + '</td><td class="small">' + esc(n.subjek || n.event) + '</td><td>' + win.statusBadge(n.status === 'Terkirim' ? 'Aktif' : n.status) + '</td><td class="small text-muted">' + esc(n.respon || '-') + '</td></tr>';
-      }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Antrean notifikasi masih kosong.</td></tr>';
-
-      document.getElementById('tblCrmKontak').innerHTML = crmRows.length ? crmRows.map(function (c) {
-        return '<tr><td><b>' + esc(c.nama) + '</b></td><td class="small">' + esc(c.email || '-') + '</td><td class="small">' + esc(c.no_wa || '-') + '</td><td>' + win.statusBadge(c.segmen) + '</td><td class="small text-muted">' + esc(c.sumber) + '</td></tr>';
-      }).join('') : '<tr><td colspan="5" class="text-center text-muted py-4">Belum ada kontak CRM. Klik <b>Sinkronkan Kontak</b>.</td></tr>';
+      var br = document.getElementById('badgeReminder'); if (br) br.textContent = ModState.reminderRows.length;
+      renderReminderTable();
+      renderNotifQueueTable();
+      win.filterCrmTable(false);
     });
   };
 
@@ -1324,12 +1373,25 @@
     }
   };
 
+  win.filterAuditTable = function (resetPage) {
+    var q = String((document.getElementById('searchAudit') || {}).value || '').toLowerCase().trim();
+    var rows = (ModState.auditRows || []).filter(function (r) {
+      return !q || (String(r.timestamp) + ' ' + String(r.username) + ' ' + String(r.action) + ' ' + String(r.detail)).toLowerCase().indexOf(q) !== -1;
+    });
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_audit', rows, {
+      defaultSize: 10, containerId: 'pagerAudit', unit: 'log',
+      resetPage: !!resetPage, renderFn: function () { win.filterAuditTable(false); }
+    }) : { items: rows };
+    document.getElementById('tblAuditLog').innerHTML = pg.items.length ? pg.items.map(function (r) {
+      var isAlert = /EMERGENCY|FAILED|REVOKE|DENIED/.test(String(r.action || ''));
+      return '<tr><td class="small">' + esc(r.timestamp) + '</td><td class="small fw-semibold">' + esc(r.username) + '</td><td><span class="badge rounded-pill ' + (isAlert ? 'pill-revoked' : 'pill-inuse') + '">' + esc(r.action) + '</span></td><td class="small text-muted">' + esc(r.detail) + '</td></tr>';
+    }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada catatan audit.</td></tr>';
+  };
+
   win.loadAuditLogUI = function (force) {
-    Q('audit.list', { limit: 80 }, { paksa: !!force }).then(function (rows) {
-      document.getElementById('tblAuditLog').innerHTML = (rows && rows.length) ? rows.map(function (r) {
-        var isAlert = /EMERGENCY|FAILED|REVOKE|DENIED/.test(String(r.action || ''));
-        return '<tr><td class="small">' + esc(r.timestamp) + '</td><td class="small fw-semibold">' + esc(r.username) + '</td><td><span class="badge rounded-pill ' + (isAlert ? 'pill-revoked' : 'pill-inuse') + '">' + esc(r.action) + '</span></td><td class="small text-muted">' + esc(r.detail) + '</td></tr>';
-      }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada catatan audit.</td></tr>';
+    Q('audit.list', { limit: 150 }, { paksa: !!force }).then(function (rows) {
+      ModState.auditRows = rows || [];
+      win.filterAuditTable(false);
     });
   };
 
@@ -1475,6 +1537,25 @@
   // 8. KLASIFIKASI PENOMORAN BAKU (ITEM #3)
   // =========================================================================
 
+  function renderKlasifikasiTable() {
+    var tb = document.getElementById('tblKlasifikasi');
+    if (!tb) return;
+    var rows = ModState.klasifikasiList || [];
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_klasifikasi', rows, {
+      defaultSize: 10, containerId: 'pagerKlasifikasi', unit: 'klasifikasi', renderFn: renderKlasifikasiTable
+    }) : { items: rows };
+    tb.innerHTML = pg.items.length ? pg.items.map(function (k) {
+      return '<tr>' +
+        '<td><code class="fw-bold">' + esc(k.kode_klasifikasi) + '</code></td>' +
+        '<td><b>' + esc(k.nama_klasifikasi) + '</b></td>' +
+        '<td><span class="badge rounded-pill pill-inuse">' + esc(k.jenis_dokumen) + '</span></td>' +
+        '<td class="small font-monospace">' + esc(k.format_pola) + '</td>' +
+        '<td>' + esc(k.urut_terakhir || 0) + '</td>' +
+        '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="openModalKlasifikasi(\'' + esc(k.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteKlasifikasiUI(\'' + esc(k.id) + '\')"><i class="fas fa-trash"></i></button></td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada klasifikasi penomoran.</td></tr>';
+  }
+
   win.loadKlasifikasiUI = function (force) {
     Q('klasifikasi.list', {}, { paksa: !!force }).then(function (rows) {
       ModState.klasifikasiList = rows || [];
@@ -1482,18 +1563,7 @@
         win.SilabState.cacheLists.KlasifikasiNomor = ModState.klasifikasiList;
         if (win.SilabState.bootData) win.SilabState.bootData.klasifikasi = ModState.klasifikasiList.filter(function (k) { return String(k.aktif || 'YA') !== 'TIDAK'; });
       }
-      var tb = document.getElementById('tblKlasifikasi');
-      if (!tb) return;
-      tb.innerHTML = ModState.klasifikasiList.length ? ModState.klasifikasiList.map(function (k) {
-        return '<tr>' +
-          '<td><code class="fw-bold">' + esc(k.kode_klasifikasi) + '</code></td>' +
-          '<td><b>' + esc(k.nama_klasifikasi) + '</b></td>' +
-          '<td><span class="badge rounded-pill pill-inuse">' + esc(k.jenis_dokumen) + '</span></td>' +
-          '<td class="small font-monospace">' + esc(k.format_pola) + '</td>' +
-          '<td>' + esc(k.urut_terakhir || 0) + '</td>' +
-          '<td><button class="btn btn-sm btn-outline-primary me-1" onclick="openModalKlasifikasi(\'' + esc(k.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteKlasifikasiUI(\'' + esc(k.id) + '\')"><i class="fas fa-trash"></i></button></td>' +
-        '</tr>';
-      }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada klasifikasi penomoran.</td></tr>';
+      renderKlasifikasiTable();
     }).catch(function (err) { toast(err.message, 'error'); });
   };
 
