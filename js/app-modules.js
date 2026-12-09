@@ -466,11 +466,23 @@
     copyTextClip(base + '/#verifikasi');
   };
 
-  win.openVerifyLanding = function (prefillToken) {
+  win.openVerifyLanding = function (prefillToken, navOpts) {
+    navOpts = navOpts || {};
     document.getElementById('loginPage').classList.add('d-none');
     document.getElementById('mainApp').classList.add('d-none');
     document.getElementById('verifyLandingPage').classList.remove('d-none');
     if (win.scrollToTopAll) win.scrollToTopAll();
+
+    // Catat ke riwayat browser agar tombol Back mengembalikan ke menu sebelumnya
+    if (!navOpts.fromHistory) {
+      var hashStr = prefillToken ? ('#verifikasi=' + encodeURIComponent(prefillToken)) : '#verifikasi';
+      try {
+        if (window.location.hash !== hashStr) {
+          history.pushState({ silabView: 'verify', token: prefillToken || '' }, '', hashStr);
+        }
+      } catch (e) {}
+    }
+
     var inp = document.getElementById('verifyTokenInput');
     if (inp) inp.value = prefillToken || '';
     if (prefillToken) {
@@ -482,12 +494,14 @@
 
   win.closeVerifyLanding = function () {
     // Tetap aman di dalam iframe tanpa reload URL!
-    try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
     document.getElementById('verifyLandingPage').classList.add('d-none');
     if (win.scrollToTopAll) win.scrollToTopAll();
     if (win.SilabState && win.SilabState.token) {
       document.getElementById('mainApp').classList.remove('d-none');
+      var curPg = win.SilabState.currentPage || 'dashboard';
+      try { history.pushState({ silabPage: curPg }, '', '#page=' + curPg); } catch (e) {}
     } else {
+      try { history.replaceState({ silabView: 'login' }, '', window.location.pathname); } catch (e) {}
       win.showLoginPortal();
     }
   };
@@ -745,6 +759,31 @@
       '<div class="kop-preview-line"></div>';
   };
 
+  function loadNormalizedLogoForPdf(dataUrl) {
+    return new Promise(function (resolve) {
+      if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) { resolve(null); return; }
+      var img = new Image();
+      img.onload = function () {
+        var nw = img.naturalWidth || img.width || 1;
+        var nh = img.naturalHeight || img.height || 1;
+        // Normalisasi ke PNG proporsional (mencegah distorsi / format WEBP ditolak jsPDF)
+        try {
+          var canvas = document.createElement('canvas');
+          canvas.width = nw;
+          canvas.height = nh;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, nw, nh);
+          resolve({ dataUrl: canvas.toDataURL('image/png'), fmt: 'PNG', w: nw, h: nh });
+        } catch (e) {
+          var fmt = dataUrl.indexOf('image/jpeg') !== -1 ? 'JPEG' : 'PNG';
+          resolve({ dataUrl: dataUrl, fmt: fmt, w: nw, h: nh });
+        }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = dataUrl;
+    });
+  }
+
   win.exportAnalyticsData = function (format) {
     var d = getFilteredReportRows();
     if (!d.rows.length) { toast('Tidak ada data untuk diunduh pada periode ini.', 'warning'); return; }
@@ -782,11 +821,13 @@
       var s = (win.SilabState && win.SilabState.settings) || {};
       var kopLogoUrl = s.kop_logo_url || '';
       var logoPromise = kopLogoUrl
-        ? Q('web.imageDataUrl', { urlOrId: kopLogoUrl }).then(function (r) { return (r && r.dataUrl) || ''; }).catch(function () { return ''; })
-        : Promise.resolve('');
+        ? Q('web.imageDataUrl', { urlOrId: kopLogoUrl })
+            .then(function (r) { return loadNormalizedLogoForPdf((r && r.dataUrl) || ''); })
+            .catch(function () { return null; })
+        : Promise.resolve(null);
 
       toast('Menyusun dokumen laporan PDF resmi ber-Kop Surat...', 'info');
-      logoPromise.then(function (logoDataUrl) {
+      logoPromise.then(function (logoInfo) {
         var doc = new win.jspdf.jsPDF({ orientation: meta.orient || 'landscape', unit: 'mm', format: 'a4' });
         var pageW = doc.internal.pageSize.getWidth();
         var pageH = doc.internal.pageSize.getHeight();
@@ -797,17 +838,24 @@
         var kop3 = s.kop_baris3 || 'LABORATORIUM PRODI ILMU PERPUSTAKAAN DAN INFORMASI ISLAM';
         var kopAlm = s.kop_alamat || 'Jl. A. Yani Km. 4,5 Banjarmasin 70235 · Email: lab.ipii@uin-antasari.ac.id';
 
-        // 1. KOP SURAT RESMI
+        // 1. KOP SURAT RESMI (Logo proporsional contain — anti ketarik/stretch!)
         var hasLogo = false;
-        if (logoDataUrl && logoDataUrl.indexOf('data:image/') === 0) {
+        var maxBoxW = 24;
+        var maxBoxH = 20;
+        if (logoInfo && logoInfo.dataUrl) {
           try {
-            var fmt = logoDataUrl.indexOf('image/jpeg') !== -1 ? 'JPEG' : 'PNG';
-            doc.addImage(logoDataUrl, fmt, mX, 11, 20, 20);
+            var scale = Math.min(maxBoxW / Math.max(1, logoInfo.w), maxBoxH / Math.max(1, logoInfo.h));
+            var drawW = logoInfo.w * scale;
+            var drawH = logoInfo.h * scale;
+            var drawX = mX + (maxBoxW - drawW) / 2;
+            var drawY = 11 + (maxBoxH - drawH) / 2;
+            doc.addImage(logoInfo.dataUrl, logoInfo.fmt || 'PNG', drawX, drawY, drawW, drawH);
             hasLogo = true;
           } catch (e) {}
         }
-        var centerX = hasLogo ? (mX + 22 + (pageW - mX * 2 - 22) / 2) : (pageW / 2);
-        var maxHeaderW = hasLogo ? (pageW - mX * 2 - 26) : (pageW - mX * 2);
+        var logoSlotW = hasLogo ? (maxBoxW + 4) : 0;
+        var centerX = hasLogo ? (mX + logoSlotW + (pageW - mX * 2 - logoSlotW) / 2) : (pageW / 2);
+        var maxHeaderW = hasLogo ? (pageW - mX * 2 - logoSlotW - 2) : (pageW - mX * 2);
 
         doc.setTextColor(15, 23, 42);
         doc.setFont('times', 'bold');
@@ -1773,6 +1821,8 @@
     var title = isKol ? item.judul : item.nama_barang;
     var kode = isKol ? item.kode_koleksi : item.kode_barang;
     var kondisi = item.kondisi || 'Baik';
+    var stok = win.getStokInfo ? win.getStokInfo(item) : { total: parseInt(item.jumlah || 0, 10) || 0, dipinjam: 0, tersedia: parseInt(item.jumlah || 0, 10) || 0 };
+    var satuanLbl = isKol ? 'Eksemplar' : (item.satuan || 'Unit');
     document.getElementById('invPrevTitle').innerHTML = '<i class="fas ' + (isKol ? 'fa-book' : 'fa-tools') + ' text-primary me-2"></i>' + esc(title);
 
     var coverHtml = item.gambar_url
@@ -1788,6 +1838,10 @@
       '</div>';
     }
 
+    var stokBadgeHtml = '<span class="badge rounded-pill ' + (stok.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' +
+      (stok.tersedia > 0 ? ('Tersedia: ' + stok.tersedia + ' / ' + stok.total) : ('Habis (0 / ' + stok.total + ')')) + ' ' + esc(satuanLbl) + '</span>' +
+      (stok.dipinjam > 0 ? '<div class="small text-muted mt-1">Sedang dipinjam: ' + stok.dipinjam + '</div>' : '');
+
     document.getElementById('invPrevBody').innerHTML =
       '<div class="row g-3 align-items-start">' +
         '<div class="col-md-6">' + coverHtml + '</div>' +
@@ -1796,7 +1850,7 @@
           '<div class="small text-muted">Kode Inventaris</div><div class="fw-bold font-monospace mb-2">' + esc(kode) + '</div>' +
           '<div class="small text-muted">Kategori</div><div class="fw-semibold mb-2">' + esc(item.kategori || '-') + '</div>' +
           (isKol ? '<div class="small text-muted">Pengarang / Tahun</div><div class="fw-semibold mb-2">' + esc(item.pengarang || '-') + ' (' + esc(item.tahun || '-') + ')</div>' : '') +
-          '<div class="row g-2 mb-2"><div class="col-6"><div class="small text-muted">Jumlah Stok</div><div class="fw-bold">' + esc(item.jumlah) + ' ' + esc(isKol ? 'Eksemplar' : (item.satuan || 'Unit')) + '</div></div><div class="col-6"><div class="small text-muted">Lokasi Simpan</div><div class="fw-semibold">' + esc(item.lokasi_simpan || '-') + '</div></div></div>' +
+          '<div class="row g-2 mb-2"><div class="col-6"><div class="small text-muted">Ketersediaan Stok</div><div>' + stokBadgeHtml + '</div></div><div class="col-6"><div class="small text-muted">Lokasi Simpan</div><div class="fw-semibold">' + esc(item.lokasi_simpan || '-') + '</div></div></div>' +
           '<div class="p-2 bg-white rounded-3 border text-center mt-2"><svg id="invPrevBarcodeSvg" style="max-width:100%;height:auto;"></svg></div>' +
         '</div>' +
       '</div>' + damageHtml;

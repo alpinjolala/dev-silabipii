@@ -32,7 +32,7 @@
     <section id="verifyLandingPage" class="verify-landing-wrap d-none">
       <div class="d-flex justify-content-between align-items-center w-100 mb-3" style="max-width: 680px;">
         <div class="d-flex align-items-center gap-2">
-          <div class="sidebar-brand-icon" style="width: 38px; height: 38px; border-radius: 12px;">
+          <div class="sidebar-brand-icon" id="verifyBrandIconContainer" style="width: 42px; height: 42px; border-radius: 12px;">
             <i class="fas fa-certificate"></i>
           </div>
           <div>
@@ -67,6 +67,9 @@
         </form>
 
         <div id="verifyLandingResult" class="mt-3"></div>
+        <footer class="silab-footer silab-footer-verify">
+          &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+        </footer>
       </div>
     </section>
 
@@ -77,7 +80,9 @@
       <div class="login-portal-window">
         <!-- Left Showcase: Public Information (Preserved Existing UI + Custom Front Images + Previews) -->
         <div class="portal-showcase">
-          <img id="portalCustomBannerImg" class="portal-custom-banner d-none" alt="Banner Laboratorium Prodi IPII" />
+          <div id="portalCustomBannerWrap" class="portal-banner-frame d-none">
+            <img id="portalCustomBannerImg" class="portal-custom-banner" alt="Banner Laboratorium Prodi IPII" />
+          </div>
           <div class="portal-brand-header">
             <div class="portal-logo" id="publicLogoContainer">
               <i class="fas fa-flask" id="publicIcon"></i>
@@ -315,6 +320,9 @@
           </div>
         </div>
       </div>
+      <footer class="silab-footer silab-footer-front">
+        &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+      </footer>
     </section>
 
     <!-- ========================================== -->
@@ -1029,17 +1037,26 @@
                             <div class="col-md-6">
                               <label class="form-label small fw-semibold">Gambar Lencana Kotak Login</label>
                               <div class="input-group"><input type="text" class="form-control" id="settingLoginBadgeUrl" placeholder="Kosongkan untuk ikon perisai bawaan" /><button type="button" class="btn btn-outline-primary" onclick="triggerMediaUpload('login_badge', 'settingLoginBadgeUrl', 'prevLoginBadge')"><i class="fas fa-upload"></i></button></div>
-                              <img id="prevLoginBadge" class="mt-2 rounded d-none" style="height:40px;object-fit:contain;" alt="Badge Login" />
+                              <div class="form-text">Rekomendasi persegi 1:1 (256 × 256 px, PNG transparan).</div>
+                              <img id="prevLoginBadge" class="mt-2 rounded d-none" style="height:40px;width:40px;object-fit:contain;border:1px solid var(--border-subtle);" alt="Badge Login" />
+                            </div>
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Logo / Ikon Verifikasi Resmi SILabIPII</label>
+                              <div class="input-group"><input type="text" class="form-control" id="settingVerifyLogoUrl" placeholder="Upload gambar atau nama ikon (mis. fa-certificate)" /><button type="button" class="btn btn-outline-primary" onclick="triggerMediaUpload('verify_logo', 'settingVerifyLogoUrl', 'prevVerifyLogo')"><i class="fas fa-upload"></i></button></div>
+                              <div class="form-text">Persegi 1:1 (256 × 256 px, PNG transparan) atau ikon FontAwesome (<code>fa-...</code>).</div>
+                              <img id="prevVerifyLogo" class="mt-2 rounded d-none" style="height:40px;width:40px;object-fit:contain;border:1px solid var(--border-subtle);" alt="Logo Verifikasi" />
                             </div>
                             <div class="col-md-6">
                               <label class="form-label small fw-semibold">Banner Utama Halaman Depan</label>
                               <div class="input-group"><input type="text" class="form-control" id="settingPortalBannerUrl" placeholder="Banner landscape di atas portal publik" /><button type="button" class="btn btn-outline-primary" onclick="triggerMediaUpload('portal_banner', 'settingPortalBannerUrl', 'prevPortalBanner')"><i class="fas fa-upload"></i></button></div>
-                              <img id="prevPortalBanner" class="mt-2 rounded d-none w-100" style="max-height:70px;object-fit:cover;" alt="Banner Portal" />
+                              <div class="form-text">Rekomendasi landscape 16:5 (1600 × 500 px) · Aman untuk Desktop, Tablet &amp; HP (teks utama di tengah).</div>
+                              <img id="prevPortalBanner" class="mt-2 rounded d-none w-100" style="aspect-ratio:16/5;max-height:76px;object-fit:cover;border:1px solid var(--border-subtle);" alt="Banner Portal" />
                             </div>
                             <div class="col-md-6">
                               <label class="form-label small fw-semibold">Gambar Latar Kotak Login Depan</label>
                               <div class="input-group"><input type="text" class="form-control" id="settingPortalBgUrl" placeholder="Opsional: gambar latar area login" /><button type="button" class="btn btn-outline-primary" onclick="triggerMediaUpload('portal_bg', 'settingPortalBgUrl', 'prevPortalBg')"><i class="fas fa-upload"></i></button></div>
-                              <img id="prevPortalBg" class="mt-2 rounded d-none w-100" style="max-height:70px;object-fit:cover;" alt="BG Login" />
+                              <div class="form-text">Rekomendasi potret 4:5 (800 × 1000 px) · Ukuran otomatis konsisten &amp; nyaman dibaca di mode terang/gelap.</div>
+                              <img id="prevPortalBg" class="mt-2 rounded d-none w-100" style="aspect-ratio:4/5;max-height:86px;max-width:72px;object-fit:cover;border:1px solid var(--border-subtle);" alt="BG Login" />
                             </div>
                           </div>
                           <img id="prevWebLogo" class="d-none" alt="Logo" />
@@ -1198,6 +1215,9 @@
               </div>
             </div>
           </main>
+          <footer class="silab-footer silab-footer-back">
+            &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
+          </footer>
         </div>
       </div>
     </section>
@@ -1696,11 +1716,11 @@
     <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script async defer src="https://accounts.google.com/gsi/client"></script>
 
-    <!-- SILabIPII v2.0.0 Modular App Scripts -->
-    <script defer src="js/config.js?v=2.1.0"></script>
-    <script defer src="js/turbo-api.js?v=2.1.0"></script>
-    <script defer src="js/struk-engine.js?v=2.1.0"></script>
-    <script defer src="js/app-core.js?v=2.1.0"></script>
-    <script defer src="js/app-modules.js?v=2.1.0"></script>
+    <!-- SILabIPII v2.1.2 Modular App Scripts -->
+    <script defer src="js/config.js?v=2.1.2"></script>
+    <script defer src="js/turbo-api.js?v=2.1.2"></script>
+    <script defer src="js/struk-engine.js?v=2.1.2"></script>
+    <script defer src="js/app-core.js?v=2.1.2"></script>
+    <script defer src="js/app-modules.js?v=2.1.2"></script>
   </body>
 </html>

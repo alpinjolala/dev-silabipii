@@ -2,16 +2,16 @@
  * sw.js — Service Worker SILabIPII v2.0.0
  * Hanya meng-cache aset statis lokal; API Google Apps Script TIDAK PERNAH di-cache SW!
  */
-const CACHE_NAME = 'silabipii-static-v2.1.0';
+const CACHE_NAME = 'silabipii-static-v2.1.2';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
-  './js/config.js?v=2.1.0',
-  './js/turbo-api.js?v=2.1.0',
-  './js/struk-engine.js?v=2.1.0',
-  './js/app-core.js?v=2.1.0',
-  './js/app-modules.js?v=2.1.0',
+  './js/config.js?v=2.1.2',
+  './js/turbo-api.js?v=2.1.2',
+  './js/struk-engine.js?v=2.1.2',
+  './js/app-core.js?v=2.1.2',
+  './js/app-modules.js?v=2.1.2',
   './manifest.json'
 ];
 

@@ -1966,15 +1966,99 @@
   cursor: pointer;
 }
 
-/* 6. PORTAL CUSTOM BANNER & COVER (ITEM #13) */
-.portal-custom-banner {
+/* 6. PORTAL CUSTOM BANNER & GAMBAR KOTAK LOGIN RESPONSIF KONSISTEN (ITEMS #2 & #3) */
+.portal-banner-frame {
   width: 100%;
-  max-height: 195px;
-  object-fit: cover;
+  aspect-ratio: 16 / 4.5;
+  min-height: 155px;
+  max-height: 220px;
   border-radius: 18px;
+  overflow: hidden;
   margin-bottom: 18px;
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-card);
+  background: var(--bg-muted);
+  position: relative;
+  flex-shrink: 0;
+}
+.portal-custom-banner {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  display: block;
+}
+@media (max-width: 991.98px) {
+  .portal-banner-frame {
+    aspect-ratio: 16 / 5.5;
+    min-height: 135px;
+    max-height: 190px;
+    border-radius: 16px;
+  }
+}
+@media (max-width: 575.98px) {
+  .portal-banner-frame {
+    aspect-ratio: 16 / 7;
+    min-height: 118px;
+    max-height: 160px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+  }
+}
+
+/* Standar ukuran & overlay konsisten gambar latar kotak login depan (Desktop 4:5, Tablet, HP) */
+.portal-login-box {
+  min-height: 620px;
+}
+.portal-login-box.has-custom-bg {
+  background-image: var(--portal-login-bg);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+.portal-login-box.has-custom-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(248, 250, 252, 0.90) 100%);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  pointer-events: none;
+  z-index: 0;
+}
+[data-bs-theme="dark"] .portal-login-box.has-custom-bg::before {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.80) 0%, rgba(15, 23, 42, 0.92) 100%);
+}
+.portal-login-box.has-custom-bg > * {
+  position: relative;
+  z-index: 1;
+}
+.portal-login-box.has-custom-bg > .btn-theme-login {
+  position: absolute;
+  z-index: 3;
+}
+.login-badge-3d img,
+#verifyBrandIconContainer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  padding: 3px;
+  display: block;
+}
+@media (max-width: 991.98px) {
+  .portal-login-box {
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 auto;
+    min-height: 500px;
+  }
+}
+@media (max-width: 575.98px) {
+  .portal-login-box {
+    min-height: 440px;
+  }
 }
 
 /* 7. BARCODE LABEL INVENTARIS PREVIEW (ITEM #10) */
@@ -2036,4 +2120,40 @@
   border-bottom: 1px solid #111827;
   height: 5px;
   margin-top: 10px;
+}
+
+/* 9. FOOTER COPYRIGHT FRONTOFFICE & BACKOFFICE */
+.login-portal-section {
+  flex-direction: column;
+}
+.login-portal-window {
+  flex: 1 0 auto;
+  min-height: calc(100vh - 70px);
+}
+.silab-footer {
+  width: 100%;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 14px 20px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+.silab-footer b {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+.silab-footer-front {
+  margin-top: 10px;
+  padding: 10px 16px 4px 16px;
+}
+.silab-footer-verify {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+.silab-footer-back {
+  margin-top: auto;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-canvas);
 }

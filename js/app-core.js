@@ -219,8 +219,44 @@
     toast(msg || 'Sesi berakhir. Silakan login kembali.', 'warning');
   };
 
-  // === DETEKSI RUTE PUBLIK (#verifikasi=... / #bukti=... / #darurat) — 100% AMAN DI IFRAME ===
-  function checkHashOrQueryRoute() {
+  // === DETEKSI RUTE PUBLIK (#verifikasi=... / #bukti=... / #darurat) & RIWAYAT BACK/FORWARD BACKOFFICE ===
+  var ADMIN_ONLY_PAGES = { approval: 1, laporan: 1, notif: 1, users: 1, pengaturan: 1 };
+
+  function isAllowedPageId(pageId) {
+    if (!pageId || !document.getElementById('page-' + pageId)) return false;
+    var isAdmin = State.user && String(State.user.role || '').toLowerCase() === 'admin';
+    if (ADMIN_ONLY_PAGES[pageId] && !isAdmin) return false;
+    return true;
+  }
+
+  function extractPageFromHash() {
+    var hash = String(window.location.hash || '');
+    if (hash.indexOf('#page=') === 0) {
+      return decodeURIComponent(hash.slice('#page='.length)).trim();
+    }
+    return '';
+  }
+
+  function closeOpenModalsForHistoryNav() {
+    if (!win.bootstrap || !win.bootstrap.Modal) return;
+    document.querySelectorAll('.modal.show').forEach(function (el) {
+      try { win.bootstrap.Modal.getOrCreateInstance(el).hide(); } catch (e) {}
+    });
+  }
+
+  function hydrateVerifySettingsIfEmpty() {
+    if (State.settings && Object.keys(State.settings).length > 0) return;
+    if (!T.isConfigured()) return;
+    Q('public.boot', {}).then(function (d) {
+      if (d && d.settings) {
+        State.publicData = d;
+        State.settings = d.settings;
+        applySettingsToUI(d.settings);
+      }
+    }).catch(function () {});
+  }
+
+  function checkHashOrQueryRoute(fromHistory) {
     var hash = String(window.location.hash || '');
     var search = new URLSearchParams(window.location.search || '');
 
@@ -233,17 +269,58 @@
     else if (search.get('page') === 'bukti' && search.get('kode')) buktiCode = search.get('kode') + (search.get('sig') ? '.' + search.get('sig') : '');
 
     if (verifyToken || search.get('page') === 'verifikasi' || hash === '#verifikasi') {
-      win.openVerifyLanding(verifyToken);
+      hydrateVerifySettingsIfEmpty();
+      win.openVerifyLanding(verifyToken, { fromHistory: !!fromHistory });
       return true;
     }
     if (buktiCode) {
-      win.openVerifyLanding(buktiCode);
+      hydrateVerifySettingsIfEmpty();
+      win.openVerifyLanding(buktiCode, { fromHistory: !!fromHistory });
       return true;
     }
     if (hash === '#darurat') {
       setTimeout(openEmergencyModal, 250);
     }
     return false;
+  }
+
+  function handleBrowserHistoryNav(ev) {
+    // 1. Jika tujuan adalah rute publik (#verifikasi / #bukti / #darurat)
+    if (checkHashOrQueryRoute(true)) return;
+
+    // 2. Jika sedang login di Backoffice, ikuti tombol Back / Forward (Redo) browser ke menu terkait
+    if (State.token) {
+      var st = (ev && ev.state) || {};
+      var targetPage = st.silabPage || extractPageFromHash();
+      if (targetPage) {
+        var safePage = isAllowedPageId(targetPage) ? targetPage : 'dashboard';
+        var verEl = document.getElementById('verifyLandingPage');
+        var mainEl = document.getElementById('mainApp');
+        var wasInVerify = verEl && !verEl.classList.contains('d-none');
+        if (wasInVerify) {
+          verEl.classList.add('d-none');
+          if (mainEl) mainEl.classList.remove('d-none');
+        }
+        closeOpenModalsForHistoryNav();
+        if (safePage !== State.currentPage || wasInVerify) {
+          win.showPage(safePage, null, false, { fromHistory: true });
+        }
+        return;
+      }
+      // Jika user menekan Back di menu awal backoffice dan hash kosong, tetap jaga di halaman aktif backoffice
+      var mainVisible = !document.getElementById('mainApp').classList.contains('d-none');
+      if (mainVisible) {
+        var cur = State.currentPage || 'dashboard';
+        try { history.replaceState({ silabPage: cur }, '', '#page=' + cur); } catch (e) {}
+      }
+      return;
+    }
+
+    // 3. Jika belum login dan sebelumnya berada di Verifikasi, Back mengembalikan ke Portal Login
+    var vEl = document.getElementById('verifyLandingPage');
+    if (vEl && !vEl.classList.contains('d-none')) {
+      showLoginPortal();
+    }
   }
 
   // === PEMICU TERSEMBUNYI JALUR DARURAT (Klik 5x badge v2.0.0 atau Ctrl+Shift+Alt+L) ===
@@ -433,6 +510,7 @@
         M('auth.logout', {}, { diam: true, skipExpire: true, skipInvalidate: true }).catch(function () {});
       }
       Sesi.hapus();
+      try { history.replaceState({ silabView: 'login' }, '', window.location.pathname); } catch (e) {}
       showLoginPortal();
       // Pastikan tombol Google OAuth dirender ulang saat #loginPage sudah tampil
       requestAnimationFrame(function () {
@@ -492,27 +570,40 @@
     var c1 = document.getElementById('publicLogoContainer'); if (c1) c1.innerHTML = logoHtml;
     var c2 = document.getElementById('sidebarBrandIconContainer'); if (c2) c2.innerHTML = logoHtml;
 
-    // Kustomisasi gambar halaman depan sebelum login (Item #13)
+    // Kustomisasi gambar halaman depan sebelum login (Banner responsif + Latar kotak login konsisten + Logo Verifikasi)
+    var banWrap = document.getElementById('portalCustomBannerWrap');
     var ban = document.getElementById('portalCustomBannerImg');
-    if (ban) {
-      if (s.portal_banner_url) { ban.src = s.portal_banner_url; ban.classList.remove('d-none'); }
-      else { ban.src = ''; ban.classList.add('d-none'); }
+    if (ban && banWrap) {
+      if (s.portal_banner_url) { ban.src = s.portal_banner_url; banWrap.classList.remove('d-none'); }
+      else { ban.src = ''; banWrap.classList.add('d-none'); }
     }
     var lBox = document.getElementById('portalLoginBox');
     if (lBox) {
       if (s.portal_bg_url) {
-        lBox.style.backgroundImage = 'linear-gradient(rgba(255,255,255,0.88), rgba(255,255,255,0.92)), url("' + s.portal_bg_url.replace(/"/g, '') + '")';
-        lBox.style.backgroundSize = 'cover';
-        lBox.style.backgroundPosition = 'center';
+        var safeBg = String(s.portal_bg_url).replace(/["'()\\]/g, '');
+        lBox.style.setProperty('--portal-login-bg', 'url("' + safeBg + '")');
+        lBox.classList.add('has-custom-bg');
       } else {
-        lBox.style.backgroundImage = '';
+        lBox.style.removeProperty('--portal-login-bg');
+        lBox.classList.remove('has-custom-bg');
       }
     }
     var badgeEl = document.getElementById('loginBadgeBox');
     if (badgeEl) {
       badgeEl.innerHTML = s.login_badge_url
-        ? '<img src="' + esc(s.login_badge_url) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />'
+        ? '<img src="' + esc(s.login_badge_url) + '" alt="Lencana Login" />'
         : '<i class="fas fa-shield-halved"></i>';
+    }
+    var verifyEl = document.getElementById('verifyBrandIconContainer');
+    if (verifyEl) {
+      var vLogo = String(s.verify_logo_url || '').trim();
+      if (/^(https?:|data:|\/)/i.test(vLogo)) {
+        verifyEl.innerHTML = '<img src="' + esc(vLogo) + '" alt="Logo Verifikasi SILabIPII" />';
+      } else if (/^fa-[a-z0-9-]+$/i.test(vLogo)) {
+        verifyEl.innerHTML = '<i class="fas ' + esc(vLogo) + '"></i>';
+      } else {
+        verifyEl.innerHTML = '<i class="fas fa-certificate"></i>';
+      }
     }
   }
   win.applySettingsToUI = applySettingsToUI;
@@ -524,6 +615,18 @@
     } catch (e) { return []; }
   }
   win.parseLabImages = parseLabImages;
+
+  function getStokInfo(item, fallbackDipinjam) {
+    var total = parseInt((item && (item.jumlah_total !== undefined ? item.jumlah_total : item.jumlah)) || 0, 10) || 0;
+    var dipinjam = (item && item.dipinjam !== undefined)
+      ? (parseInt(item.dipinjam, 10) || 0)
+      : (parseInt(fallbackDipinjam || 0, 10) || 0);
+    var tersedia = (item && item.stok_tersedia !== undefined)
+      ? Math.max(0, parseInt(item.stok_tersedia, 10) || 0)
+      : Math.max(0, total - dipinjam);
+    return { total: total, dipinjam: dipinjam, tersedia: tersedia };
+  }
+  win.getStokInfo = getStokInfo;
 
   function renderPublicPortal(d) {
     var certC = document.getElementById('publicCertCount');
@@ -553,19 +656,21 @@
       }).join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada jadwal penggunaan lab terdaftar.</td></tr>';
     }
 
-    // 3. Stok & Dipinjam — Klik Item Tampilkan Preview Cover Gambar Inventaris (Item #10)
+    // 3. Stok & Dipinjam — Klik Item Tampilkan Preview Cover Gambar Inventaris (Item #10) + Stok Tersedia Real-Time
     var sBody = document.getElementById('publicStokBody');
     if (sBody) {
       var items = (d.alat || []).map(function (a) {
-        var dip = (d.pinjamAlat || []).filter(function (p) { return String(p.barang_id).toLowerCase() === String(a.nama_barang).toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
-        var sisa = Math.max(0, (parseInt(a.jumlah || 0, 10) || 0) - dip);
+        var dipFb = (d.pinjamAlat || []).filter(function (p) { return String(p.barang_id).trim().toLowerCase() === String(a.nama_barang).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
+        var st = getStokInfo(a, dipFb);
         var th = a.gambar_url ? '<img src="' + esc(a.gambar_url) + '" class="inv-cover-thumb me-2" alt="" />' : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-primary"><i class="fas fa-tools"></i></div>';
-        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'alat\',\'' + esc(a.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(a.nama_barang) + '</b><div class="small text-muted"><code>' + esc(a.kode_barang) + '</code> · Klik lihat gambar</div></div></div></td><td>Alat · ' + esc(a.kategori) + '</td><td>' + esc(a.jumlah) + ' ' + esc(a.satuan || 'Unit') + '</td><td><span class="badge rounded-pill ' + (sisa > 0 ? 'pill-valid' : 'pill-revoked') + '">Tersedia: ' + sisa + '</span></td></tr>';
+        var badgeTxt = st.tersedia > 0 ? ('Tersedia: ' + st.tersedia) : ('Habis (Dipinjam: ' + st.dipinjam + ')');
+        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'alat\',\'' + esc(a.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(a.nama_barang) + '</b><div class="small text-muted"><code>' + esc(a.kode_barang) + '</code> · Klik lihat gambar</div></div></div></td><td>Alat · ' + esc(a.kategori) + '</td><td><b>' + st.tersedia + '</b> / ' + st.total + ' ' + esc(a.satuan || 'Unit') + '</td><td><span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' + badgeTxt + '</span></td></tr>';
       }).concat((d.koleksi || []).map(function (k) {
-        var dip = (d.pinjamKoleksi || []).filter(function (p) { return String(p.koleksi_id).toLowerCase() === String(k.judul).toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
-        var sisa = Math.max(0, (parseInt(k.jumlah || 0, 10) || 0) - dip);
+        var dipFb = (d.pinjamKoleksi || []).filter(function (p) { return String(p.koleksi_id).trim().toLowerCase() === String(k.judul).trim().toLowerCase(); }).reduce(function (s, p) { return s + (parseInt(p.jumlah || 0, 10) || 0); }, 0);
+        var st = getStokInfo(k, dipFb);
         var th = k.gambar_url ? '<img src="' + esc(k.gambar_url) + '" class="inv-cover-thumb me-2" alt="" />' : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-info"><i class="fas fa-book"></i></div>';
-        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(k.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(k.judul) + '</b><div class="small text-muted"><code>' + esc(k.kode_koleksi) + '</code> · Klik lihat sampul</div></div></div></td><td>Koleksi · ' + esc(k.kategori) + '</td><td>' + esc(k.jumlah) + ' Eks</td><td><span class="badge rounded-pill ' + (sisa > 0 ? 'pill-valid' : 'pill-revoked') + '">Tersedia: ' + sisa + '</span></td></tr>';
+        var badgeTxt = st.tersedia > 0 ? ('Tersedia: ' + st.tersedia) : ('Habis (Dipinjam: ' + st.dipinjam + ')');
+        return '<tr style="cursor:pointer;" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(k.id) + '\')"><td><div class="d-flex align-items-center">' + th + '<div><b class="text-primary">' + esc(k.judul) + '</b><div class="small text-muted"><code>' + esc(k.kode_koleksi) + '</code> · Klik lihat sampul</div></div></div></td><td>Koleksi · ' + esc(k.kategori) + '</td><td><b>' + st.tersedia + '</b> / ' + st.total + ' Eks</td><td><span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' + badgeTxt + '</span></td></tr>';
       }));
       sBody.innerHTML = items.length ? items.join('') : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada data stok.</td></tr>';
     }
@@ -633,7 +738,9 @@
       if (ic) ic.className = colPref ? 'fas fa-indent' : 'fas fa-bars';
     }
 
-    showPage('dashboard', document.querySelector('[data-page="dashboard"]'));
+    var hashPg = extractPageFromHash();
+    var startPage = isAllowedPageId(hashPg) ? hashPg : 'dashboard';
+    showPage(startPage, document.querySelector('[data-page="' + startPage + '"]'), false, { replaceHistory: true });
 
     // Idle Prefetch 3 menu utama per peran (gas-scale-turbo2 §4.4)
     var prefetchList = isAdmin
@@ -692,7 +799,10 @@
     });
   }
 
-  win.showPage = function (pageId, navEl, forceFresh) {
+  win.showPage = function (pageId, navEl, forceFresh, navOpts) {
+    navOpts = navOpts || {};
+    if (!isAllowedPageId(pageId)) pageId = 'dashboard';
+    var prevPage = State.currentPage;
     State.currentPage = pageId;
     State.navSeq++;
     var mySeq = State.navSeq;
@@ -705,6 +815,18 @@
     var actNav = navEl || document.querySelector('#sidebarNavList [data-page="' + pageId + '"]');
     if (actNav) actNav.classList.add('active');
     if (window.innerWidth < 992) win.toggleSidebar(false);
+
+    // Sinkronkan riwayat browser (Back & Forward / Redo) tanpa reload & 100% aman di dalam iframe
+    if (!navOpts.fromHistory) {
+      var targetHash = '#page=' + encodeURIComponent(pageId);
+      try {
+        if (navOpts.replaceHistory) {
+          history.replaceState({ silabPage: pageId }, '', targetHash);
+        } else if (prevPage !== pageId || window.location.hash !== targetHash) {
+          history.pushState({ silabPage: pageId }, '', targetHash);
+        }
+      } catch (e) {}
+    }
 
     // Otomatis gulir kembali ke paling atas saat berpindah modul (Item #6)
     scrollToTopAll();
@@ -861,8 +983,15 @@
     }
     var bi = document.getElementById('dashBestItemsList');
     if (bi) {
+      if (d.alatList) State.cacheLists.Inventaris = d.alatList;
+      if (d.koleksiList) State.cacheLists.InventarisKoleksi = d.koleksiList;
       bi.innerHTML = (d.alatList || []).slice(0, 4).map(function (a) {
-        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><div class="fw-semibold small">' + esc(a.nama_barang) + '</div><div class="text-muted" style="font-size:0.75rem;">Stok: ' + esc(a.jumlah) + ' ' + esc(a.satuan || 'Unit') + '</div></div><button class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="showPage(\'pinjamalat\'); openModalPinjamAlat();">Pinjam</button></div>';
+        var st = getStokInfo(a);
+        var subColor = st.tersedia > 0 ? 'text-success' : 'text-danger fw-semibold';
+        var btnHtml = st.tersedia > 0
+          ? '<button class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="showPage(\'pinjamalat\'); openModalPinjamAlat(\'' + esc(a.nama_barang).replace(/'/g, '') + '\');">Pinjam</button>'
+          : '<span class="badge rounded-pill pill-revoked">Habis</span>';
+        return '<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><div class="fw-semibold small">' + esc(a.nama_barang) + '</div><div class="' + subColor + '" style="font-size:0.75rem;">Tersedia: ' + st.tersedia + ' / ' + st.total + ' ' + esc(a.satuan || 'Unit') + (st.dipinjam > 0 ? ' · Dipinjam: ' + st.dipinjam : '') + '</div></div>' + btnHtml + '</div>';
       }).join('') || '<div class="small text-muted">Belum ada data alat.</div>';
     }
   }
@@ -925,15 +1054,23 @@
       return (!q || String(r.nama_barang).toLowerCase().indexOf(q) !== -1 || String(r.kode_barang).toLowerCase().indexOf(q) !== -1) && (!k || r.kondisi === k);
     });
     document.getElementById('tblInventaris').innerHTML = rows.length ? rows.map(function (r) {
+      var st = getStokInfo(r);
+      var stokHtml = '<span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' +
+        (st.tersedia > 0 ? ('Tersedia: ' + st.tersedia + ' / ' + st.total) : ('Habis (0 / ' + st.total + ')')) +
+        ' ' + esc(r.satuan || 'Unit') + '</span>' +
+        (st.dipinjam > 0 ? '<div class="small text-muted mt-1">Dipinjam: ' + st.dipinjam + '</div>' : '');
       var th = r.gambar_url
         ? '<img src="' + esc(r.gambar_url) + '" class="inv-cover-thumb me-2" onclick="openInvPreviewModal(\'alat\',\'' + esc(r.id) + '\')" alt="" />'
         : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-primary" onclick="openInvPreviewModal(\'alat\',\'' + esc(r.id) + '\')"><i class="fas fa-tools"></i></div>';
       var dmgIcon = r.foto_rusak_url ? ' <i class="fas fa-camera text-danger" title="Ada foto bukti kerusakan"></i>' : '';
       var barBtn = '<button class="btn btn-sm btn-outline-secondary me-1" title="Cetak Barcode" onclick="openBarcodePrintSingle(\'alat\',\'' + esc(r.id) + '\')"><i class="fas fa-barcode"></i></button>';
+      var pinjamUserBtn = st.tersedia > 0
+        ? '<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="showPage(\'pinjamalat\'); openModalPinjamAlat(\'' + esc(r.nama_barang).replace(/'/g, '') + '\');">Pinjam</button>'
+        : '<button class="btn btn-sm btn-outline-secondary rounded-pill" disabled title="Sedang dipinjam pengguna lain">Habis</button>';
       var act = isAdmin
         ? barBtn + '<button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'alat\',\'' + esc(r.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'Inventaris\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>'
-        : barBtn + '<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="showPage(\'pinjamalat\'); openModalPinjamAlat();">Pinjam</button>';
-      return '<tr><td><input type="checkbox" class="form-check-input inv-chk-alat" value="' + esc(r.id) + '" /></td><td><code>' + esc(r.kode_barang) + '</code></td><td><div class="d-flex align-items-center">' + th + '<b style="cursor:pointer;" onclick="openInvPreviewModal(\'alat\',\'' + esc(r.id) + '\')">' + esc(r.nama_barang) + '</b></div></td><td>' + esc(r.kategori) + '</td><td>' + esc(r.jumlah) + ' ' + esc(r.satuan) + '</td><td>' + statusBadge(r.kondisi) + dmgIcon + '</td><td>' + esc(r.lokasi_simpan) + '</td><td>' + act + '</td></tr>';
+        : barBtn + pinjamUserBtn;
+      return '<tr><td><input type="checkbox" class="form-check-input inv-chk-alat" value="' + esc(r.id) + '" /></td><td><code>' + esc(r.kode_barang) + '</code></td><td><div class="d-flex align-items-center">' + th + '<b style="cursor:pointer;" onclick="openInvPreviewModal(\'alat\',\'' + esc(r.id) + '\')">' + esc(r.nama_barang) + '</b></div></td><td>' + esc(r.kategori) + '</td><td>' + stokHtml + '</td><td>' + statusBadge(r.kondisi) + dmgIcon + '</td><td>' + esc(r.lokasi_simpan) + '</td><td>' + act + '</td></tr>';
     }).join('') : '<tr><td colspan="8" class="text-center text-muted py-3">Data alat tidak ditemukan.</td></tr>';
   };
 
@@ -945,15 +1082,22 @@
       return (!q || String(r.judul).toLowerCase().indexOf(q) !== -1 || String(r.kode_koleksi).toLowerCase().indexOf(q) !== -1) && (!k || r.kategori === k);
     });
     document.getElementById('tblInventarisKoleksi').innerHTML = rows.length ? rows.map(function (r) {
+      var st = getStokInfo(r);
+      var stokHtml = '<span class="badge rounded-pill ' + (st.tersedia > 0 ? 'pill-valid' : 'pill-revoked') + '">' +
+        (st.tersedia > 0 ? ('Tersedia: ' + st.tersedia + ' / ' + st.total) : ('Habis (0 / ' + st.total + ')')) + '</span>' +
+        (st.dipinjam > 0 ? '<div class="small text-muted mt-1">Dipinjam: ' + st.dipinjam + '</div>' : '');
       var th = r.gambar_url
         ? '<img src="' + esc(r.gambar_url) + '" class="inv-cover-thumb me-2" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(r.id) + '\')" alt="" />'
         : '<div class="inv-cover-thumb me-2 d-inline-flex align-items-center justify-content-center text-info" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-book"></i></div>';
       var dmgIcon = r.foto_rusak_url ? ' <i class="fas fa-camera text-danger" title="Ada foto bukti kerusakan"></i>' : '';
       var barBtn = '<button class="btn btn-sm btn-outline-secondary me-1" title="Cetak Barcode" onclick="openBarcodePrintSingle(\'koleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-barcode"></i></button>';
+      var pinjamUserBtn = st.tersedia > 0
+        ? '<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="showPage(\'pinjamkoleksi\'); openModalPinjamKoleksi(\'' + esc(r.judul).replace(/'/g, '') + '\');">Pinjam</button>'
+        : '<button class="btn btn-sm btn-outline-secondary rounded-pill" disabled title="Sedang dipinjam pengguna lain">Habis</button>';
       var act = isAdmin
         ? barBtn + '<button class="btn btn-sm btn-outline-primary me-1" onclick="editEntity(\'koleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-pen"></i></button><button class="btn btn-sm btn-outline-danger" onclick="deleteEntity(\'InventarisKoleksi\',\'' + esc(r.id) + '\')"><i class="fas fa-trash"></i></button>'
-        : barBtn + '<button class="btn btn-sm btn-outline-primary rounded-pill" onclick="showPage(\'pinjamkoleksi\'); openModalPinjamKoleksi();">Pinjam</button>';
-      return '<tr><td><input type="checkbox" class="form-check-input inv-chk-koleksi" value="' + esc(r.id) + '" /></td><td><code>' + esc(r.kode_koleksi) + '</code></td><td><div class="d-flex align-items-center">' + th + '<b style="cursor:pointer;" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(r.id) + '\')">' + esc(r.judul) + '</b></div></td><td>' + esc(r.kategori) + '</td><td>' + esc(r.pengarang) + '</td><td>' + esc(r.tahun) + '</td><td>' + esc(r.jumlah) + '</td><td>' + statusBadge(r.kondisi || 'Baik') + dmgIcon + '</td><td>' + act + '</td></tr>';
+        : barBtn + pinjamUserBtn;
+      return '<tr><td><input type="checkbox" class="form-check-input inv-chk-koleksi" value="' + esc(r.id) + '" /></td><td><code>' + esc(r.kode_koleksi) + '</code></td><td><div class="d-flex align-items-center">' + th + '<b style="cursor:pointer;" onclick="openInvPreviewModal(\'koleksi\',\'' + esc(r.id) + '\')">' + esc(r.judul) + '</b></div></td><td>' + esc(r.kategori) + '</td><td>' + esc(r.pengarang) + '</td><td>' + esc(r.tahun) + '</td><td>' + stokHtml + '</td><td>' + statusBadge(r.kondisi || 'Baik') + dmgIcon + '</td><td>' + act + '</td></tr>';
     }).join('') : '<tr><td colspan="9" class="text-center text-muted py-3">Data koleksi tidak ditemukan.</td></tr>';
   };
 
@@ -1007,8 +1151,11 @@
       confirmButtonText: status === 'Rejected' ? 'Tolak' : 'Setujui & Kirim Email'
     }).then(function (r) {
       if (!r.isConfirmed) return;
+      var sesudahList = [['approval.list', {}], ['dashboard.stats', {}]];
+      if (sheet === 'PeminjamanAlat') sesudahList.push(['data.list', { sheet: 'Inventaris' }]);
+      else if (sheet === 'PeminjamanKoleksi') sesudahList.push(['data.list', { sheet: 'InventarisKoleksi' }]);
       M('approval.process', { sheet: sheet, id: id, status: status, catatan: r.value || '-' }, {
-        sesudah: [['approval.list', {}], ['dashboard.stats', {}]]
+        sesudah: sesudahList
       }).then(function (res) {
         toast(res.message + ' (Email bukti masuk antrean)');
         win.showPage('approval', null, false);
@@ -1017,10 +1164,13 @@
   };
 
   win.markReturned = function (sheet, id) {
+    var sesudahList = [['data.list', { sheet: sheet }], ['dashboard.stats', {}]];
+    if (sheet === 'PeminjamanAlat') sesudahList.push(['data.list', { sheet: 'Inventaris' }]);
+    else if (sheet === 'PeminjamanKoleksi') sesudahList.push(['data.list', { sheet: 'InventarisKoleksi' }]);
     M('data.save', { sheet: sheet, record: { id: id, status: 'Kembali' } }, {
-      sesudah: [['data.list', { sheet: sheet }], ['dashboard.stats', {}]]
+      sesudah: sesudahList
     }).then(function () {
-      toast('Status diperbarui menjadi Kembali!');
+      toast('Status diperbarui menjadi Kembali & stok tersedia dipulihkan!');
       win.showPage(State.currentPage, null, false);
     }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
   };
@@ -1123,23 +1273,83 @@
     sel.innerHTML = labs.map(function (l) { return '<option value="' + esc(l.nama) + '">' + esc(l.nama) + '</option>'; }).join('');
     openModalById('modalPinjamLab');
   };
-  win.openModalPinjamAlat = function () {
+  function renderPinjamSelectOptions(selectId, list, nameField, qtyInputId, preselectName) {
+    var sel = document.getElementById(selectId);
+    if (!sel) return;
+    var prevVal = preselectName || sel.value || '';
+    var hasAvail = false;
+    sel.innerHTML = (list || []).map(function (it) {
+      var st = getStokInfo(it);
+      var nm = String(it[nameField] || '');
+      var dis = st.tersedia <= 0;
+      if (!dis) hasAvail = true;
+      var lbl = dis
+        ? (nm + ' (Habis — 0/' + st.total + ' tersedia)')
+        : (nm + ' (Tersedia: ' + st.tersedia + ' / ' + st.total + ')');
+      return '<option value="' + esc(nm) + '" data-max="' + st.tersedia + '"' + (dis ? ' disabled' : '') + '>' + esc(lbl) + '</option>';
+    }).join('') || '<option value="" disabled selected>Belum ada data inventaris</option>';
+
+    // Pilih item yang diminta bila tersedia, atau pilih item pertama yang masih ada stok
+    var targetOpt = null;
+    if (prevVal) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (!sel.options[i].disabled && sel.options[i].value.toLowerCase() === prevVal.toLowerCase()) {
+          targetOpt = sel.options[i]; break;
+        }
+      }
+    }
+    if (!targetOpt) {
+      for (var j = 0; j < sel.options.length; j++) {
+        if (!sel.options[j].disabled) { targetOpt = sel.options[j]; break; }
+      }
+    }
+    if (targetOpt) sel.value = targetOpt.value;
+    else sel.selectedIndex = -1;
+
+    var syncMax = function () {
+      var opt = sel.options[sel.selectedIndex];
+      var maxQ = opt ? (parseInt(opt.getAttribute('data-max') || '1', 10) || 0) : 0;
+      var qtyEl = document.getElementById(qtyInputId);
+      if (qtyEl) {
+        qtyEl.max = Math.max(1, maxQ);
+        if (parseInt(qtyEl.value || '1', 10) > maxQ && maxQ > 0) qtyEl.value = maxQ;
+      }
+    };
+    sel.onchange = syncMax;
+    syncMax();
+    if (!hasAvail && (list || []).length > 0) {
+      toast('Semua stok pada daftar ini sedang dipinjam (tersedia: 0).', 'warning');
+    }
+  }
+
+  win.openModalPinjamAlat = function (preselectName) {
     document.getElementById('formPinjamAlat').reset();
     document.getElementById('paEmail').value = (State.user && State.user.email) || '';
     fillKlasifikasiSelect('paKlasifikasi', 'PINJAM_ALAT');
-    var sel = document.getElementById('paAlat');
     var list = State.cacheLists.Inventaris || (State.dashStats && State.dashStats.alatList) || [];
-    sel.innerHTML = list.map(function (a) { return '<option value="' + esc(a.nama_barang) + '">' + esc(a.nama_barang) + ' (Stok: ' + a.jumlah + ')</option>'; }).join('');
+    renderPinjamSelectOptions('paAlat', list, 'nama_barang', 'paJumlah', preselectName);
     openModalById('modalPinjamAlat');
+    // Segarkan stok langsung dari server agar peminjaman oleh pengguna lain langsung terpantau real-time
+    Q('data.list', { sheet: 'Inventaris' }, { paksa: true }).then(function (fresh) {
+      if (!fresh) return;
+      State.cacheLists.Inventaris = fresh;
+      renderPinjamSelectOptions('paAlat', fresh, 'nama_barang', 'paJumlah', preselectName);
+      if (State.currentPage === 'inventaris') win.filterInventarisTable();
+    }).catch(function () {});
   };
-  win.openModalPinjamKoleksi = function () {
+  win.openModalPinjamKoleksi = function (preselectTitle) {
     document.getElementById('formPinjamKoleksi').reset();
     document.getElementById('pkEmail').value = (State.user && State.user.email) || '';
     fillKlasifikasiSelect('pkKlasifikasi', 'PINJAM_KOLEKSI');
-    var sel = document.getElementById('pkKoleksi');
     var list = State.cacheLists.InventarisKoleksi || (State.dashStats && State.dashStats.koleksiList) || [];
-    sel.innerHTML = list.map(function (k) { return '<option value="' + esc(k.judul) + '">' + esc(k.judul) + ' (Stok: ' + k.jumlah + ')</option>'; }).join('');
+    renderPinjamSelectOptions('pkKoleksi', list, 'judul', 'pkJumlah', preselectTitle);
     openModalById('modalPinjamKoleksi');
+    Q('data.list', { sheet: 'InventarisKoleksi' }, { paksa: true }).then(function (fresh) {
+      if (!fresh) return;
+      State.cacheLists.InventarisKoleksi = fresh;
+      renderPinjamSelectOptions('pkKoleksi', fresh, 'judul', 'pkJumlah', preselectTitle);
+      if (State.currentPage === 'inventaris') win.filterKoleksiTable();
+    }).catch(function () {});
   };
 
   win.editEntity = function (type, id) {
@@ -1236,8 +1446,11 @@
     else if (type === 'user') rec = { id: val('userUsernameLama'), username: val('userUsername'), fullname: val('userFullname'), email: val('userEmail'), no_wa: val('userWa'), role: val('userRole'), password: val('userPassword') };
 
     var sheet = sheetMap[type];
+    var sesudahList = [['data.list', { sheet: sheet }], ['dashboard.stats', {}]];
+    if (sheet === 'PeminjamanAlat') sesudahList.push(['data.list', { sheet: 'Inventaris' }]);
+    else if (sheet === 'PeminjamanKoleksi') sesudahList.push(['data.list', { sheet: 'InventarisKoleksi' }]);
     M('data.save', { sheet: sheet, record: rec }, {
-      sesudah: [['data.list', { sheet: sheet }], ['dashboard.stats', {}]]
+      sesudah: sesudahList
     }).then(function (res) {
       hideModalById(modalMap[type]);
       toast(res.message || 'Tersimpan!');
@@ -1250,8 +1463,11 @@
   win.deleteEntity = function (sheet, id) {
     Swal.fire({ title: 'Hapus Data?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, Hapus' }).then(function (r) {
       if (!r.isConfirmed) return;
+      var sesudahList = [['data.list', { sheet: sheet }], ['dashboard.stats', {}]];
+      if (sheet === 'PeminjamanAlat') sesudahList.push(['data.list', { sheet: 'Inventaris' }]);
+      else if (sheet === 'PeminjamanKoleksi') sesudahList.push(['data.list', { sheet: 'InventarisKoleksi' }]);
       M('data.delete', { sheet: sheet, id: id }, {
-        sesudah: [['data.list', { sheet: sheet }], ['dashboard.stats', {}]]
+        sesudah: sesudahList
       }).then(function () {
         toast('Data dihapus.');
         win.showPage(State.currentPage, null, false);
@@ -1283,6 +1499,8 @@
     });
     setV('settingFaviconUrl', s.favicon_url); setImg('prevWebFavicon', s.favicon_url);
     setV('settingLoginBadgeUrl', s.login_badge_url); setImg('prevLoginBadge', s.login_badge_url);
+    setV('settingVerifyLogoUrl', s.verify_logo_url);
+    setImg('prevVerifyLogo', /^(https?:|data:|\/)/i.test(String(s.verify_logo_url || '')) ? s.verify_logo_url : '');
     setV('settingPortalBannerUrl', s.portal_banner_url); setImg('prevPortalBanner', s.portal_banner_url);
     setV('settingPortalBgUrl', s.portal_bg_url); setImg('prevPortalBg', s.portal_bg_url);
 
@@ -1331,7 +1549,8 @@
       app_url: val('settingAppUrl'), logoType: val('settingLogoType'), logoValue: val('settingLogoValue'),
       theme_preset: val('settingThemePreset'), primary_color: val('settingPrimaryColor'), accent_color: val('settingAccentColor'),
       favicon_url: val('settingFaviconUrl'), portal_banner_url: val('settingPortalBannerUrl'),
-      portal_bg_url: val('settingPortalBgUrl'), login_badge_url: val('settingLoginBadgeUrl')
+      portal_bg_url: val('settingPortalBgUrl'), login_badge_url: val('settingLoginBadgeUrl'),
+      verify_logo_url: val('settingVerifyLogoUrl')
     }).then(function (res) {
       State.settings = res.settings;
       applySettingsToUI(res.settings);
@@ -1426,9 +1645,10 @@
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     }
 
-    // Cek hash routing verifikasi QR / bukti terlebih dahulu
-    window.addEventListener('hashchange', checkHashOrQueryRoute);
-    if (checkHashOrQueryRoute()) return;
+    // Dengarkan tombol Back & Forward (Redo) browser + perubahan hash (100% aman di dalam iframe)
+    window.addEventListener('popstate', handleBrowserHistoryNav);
+    window.addEventListener('hashchange', handleBrowserHistoryNav);
+    if (checkHashOrQueryRoute(true)) return;
 
     // F5 Zero-Wait Restore (gas-scale-turbo2 §4.3)
     if (Sesi.muatDariStorage()) {
