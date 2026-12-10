@@ -637,6 +637,8 @@
       cancelButtonText: 'Batal'
     }).then(function (r) {
       if (!r.isConfirmed) return;
+      if (win.stopPresensiCamera) win.stopPresensiCamera();
+      if (win.stopPresensiClock) win.stopPresensiClock();
       var oldToken = State.token;
       // Nonaktifkan Google One Tap auto-select & bersihkan sesi lokal dulu agar login ulang Google langsung mulus
       try {
@@ -692,8 +694,17 @@
     });
   }
 
+  function syncDocumentTitleAndVersion(s) {
+    var cfgVer = (win.SILAB_CONFIG && win.SILAB_CONFIG.APP_VERSION) || '';
+    var srvVer = (T && T.API && T.API.versiServer) || '';
+    var ver = cfgVer || srvVer || '2.3.0';
+    var judul = (s && s.judul) ? s.judul : 'Sistem Informasi Laboratorium Prodi IPII UIN Antasari';
+    document.title = 'SILABIPII v' + ver + ' - ' + judul;
+  }
+
   function applySettingsToUI(s) {
     if (!s) return;
+    syncDocumentTitleAndVersion(s);
     var j = s.judul || 'Lab IPII UIN Antasari';
     var d = s.deskripsi || 'Sistem Informasi & E-Sertifikat Laboratorium';
     ['publicJudul', 'sidebarBrandText'].forEach(function (id) { var el = document.getElementById(id); if (el) el.textContent = j; });
@@ -963,6 +974,7 @@
   // === ROUTER SPA INSTAN (0ms switch + Prefetch Niat + Penjaga Seq) ===
   var PAGE_PREFETCH_MAP = {
     dashboard: function () { return [['dashboard.stats', {}]]; },
+    presensi: function () { return [['presensi.list', {}]]; },
     jadwal: function () { return [['data.list', { sheet: 'PeminjamanLab' }]]; },
     datalab: function () { return [['data.list', { sheet: 'Laboratorium' }]]; },
     inventaris: function () { return [['data.list', { sheet: 'Inventaris' }], ['data.list', { sheet: 'InventarisKoleksi' }]]; },
@@ -979,7 +991,7 @@
     laporan: function () { return [['analytics.report', { period: (document.getElementById('filterType') || {}).value || 'bulan' }]]; },
     notif: function () { return [['reminder.preview', {}], ['notif.queue', {}], ['crm.list', {}]]; },
     users: function () { return [['data.list', { sheet: 'Users' }]]; },
-    pengaturan: function () { return [['security.get', {}], ['struk.list', {}]]; }
+    pengaturan: function () { return [['security.get', {}], ['struk.list', {}], ['presensi.locations', {}]]; }
   };
 
   function initIntentPrefetch() {
@@ -1008,6 +1020,7 @@
     document.querySelectorAll('.app-page').forEach(function (p) { p.classList.add('d-none'); });
     var target = document.getElementById('page-' + pageId);
     if (target) target.classList.remove('d-none');
+    if (pageId !== 'presensi' && win.stopPresensiCamera) win.stopPresensiCamera();
 
     document.querySelectorAll('#sidebarNavList .nav-item-custom').forEach(function (n) { n.classList.remove('active'); });
     var actNav = navEl || document.querySelector('#sidebarNavList [data-page="' + pageId + '"]');
@@ -1129,6 +1142,8 @@
       if (win.loadAnalyticsReport) win.loadAnalyticsReport(force);
     } else if (pageId === 'notif') {
       if (win.loadNotifReminderPage) win.loadNotifReminderPage(force);
+    } else if (pageId === 'presensi') {
+      if (win.loadPresensiPage) win.loadPresensiPage(force);
     }
   }
 
@@ -1952,11 +1967,21 @@
     }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
   };
 
-  // === MODAL RIWAYAT VERSI & CATATAN PEMBARUAN (v2.2.0) ===
+  // === MODAL RIWAYAT VERSI & CATATAN PEMBARUAN (v2.3.0) ===
   var VERSION_CHANGELOG = [
     {
-      ver: 'v2.2.0',
+      ver: 'v2.3.0',
       tag: 'Terbaru',
+      items: [
+        'Sinkronisasi otomatis judul tab browser (<title>) mengikuti versi terbaru (v2.3.0) dan judul sistem secara dinamis.',
+        'Fitur Impor Massal Inventaris Alat & Koleksi (format CSV/Excel) beserta template Excel siap pakai dan pratinjau data sebelum impor.',
+        'Fitur Ekspor Rekap Total Inventaris Alat & Inventaris Koleksi (Excel, CSV, dan PDF resmi ber-Kop Surat lengkap dengan ringkasan total unit/eksemplar & stok tersedia) di modul Analitik & Laporan.',
+        'Modul Baru Presensi Kunjungan Mahasiswa Laboratorium di Menu Utama: Dashboard Waktu Real-Time & total kunjungan per Laboratorium (Lab A, Lab B, dst.), Mulai Presensi wajib foto kamera langsung + validasi GPS & radius jarak + tipe Datang/Pulang, serta Riwayat berfilter periode (Harian/Bulanan/Semua), Reset Filter, Refresh sinkron data & Cetak Laporan PDF.',
+        'Laporan Presensi & Kunjungan Mahasiswa Laboratorium untuk Super Admin (filter & unduh PDF) serta menu Pengaturan → Lokasi Presensi untuk mengelola titik koordinat GPS & radius tiap laboratorium (dilengkapi tombol Ambil GPS Perangkat Saat Ini).'
+      ]
+    },
+    {
+      ver: 'v2.2.0',
       items: [
         'Ringkas konten Frontoffice (Status Lab, Jadwal Penggunaan, Stok & Pinjaman, SOP & Modul) dengan pencarian cepat serta tombol kiri/kanan (Sebelumnya / Selengkapnya).',
         'Penambahan kolom pencarian, pengaturan jumlah data per halaman (10 / 25 / 50 / 100 / Semua), dan paginasi bernomor di seluruh modul Backoffice (Inventaris, Peminjaman, Approval, Kegiatan, SOP, Modul, Analitik Laporan, Studio E-Sertifikat, Peserta, Manajemen Pengguna, CRM, Klasifikasi & Audit Log).',
@@ -2135,6 +2160,7 @@
 
   // === BOOTSTRAP AWAL ===
   document.addEventListener('DOMContentLoaded', function () {
+    syncDocumentTitleAndVersion(State.settings);
     applyTheme(SafeStore.getL('silab_theme') || 'light');
     initHiddenEmergencyTrigger();
     initIntentPrefetch();

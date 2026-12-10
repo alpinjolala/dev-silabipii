@@ -13,7 +13,7 @@
   'use strict';
 
   var BACA = {};
-  'auth.config public.boot auth.boot dashboard.stats data.list approval.list analytics.report cert.events cert.participants cert.mine cert.verify bukti.verify struk.list klasifikasi.list web.imageDataUrl notif.config notif.queue crm.list reminder.preview security.get audit.list migrasi.scan'
+  'auth.config public.boot auth.boot dashboard.stats data.list approval.list analytics.report cert.events cert.participants cert.mine cert.verify bukti.verify struk.list klasifikasi.list web.imageDataUrl notif.config notif.queue crm.list reminder.preview security.get audit.list migrasi.scan presensi.locations presensi.list'
     .split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; });
 
   function debounce(fn, ms) {

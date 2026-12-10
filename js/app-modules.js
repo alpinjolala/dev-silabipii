@@ -27,6 +27,7 @@
     detectedCustomFields: [],
     legacyBulkRows: [],
     userImportRows: [],
+    invImportRows: [],
     klasifikasiList: [],
     barcodeItems: [],
     analyticsData: null,
@@ -40,7 +41,15 @@
     currentStrukData: null,
     currentStrukOps: null,
     currentBuktiUrl: '',
-    strukTemplateActive: null
+    strukTemplateActive: null,
+    presensiData: null,
+    presensiAdminLocs: [],
+    presCameraStream: null,
+    presPhotoBase64: '',
+    presGpsCoords: null,
+    presDistanceM: null,
+    presInRange: false,
+    presClockTimer: null
   };
 
   // =========================================================================
@@ -658,22 +667,76 @@
       PeminjamanLab: ['tanggal', 'jam_mulai', 'jam_selesai', 'lab_id', 'mata_kuliah', 'nama_peminjam', 'status'],
       PeminjamanAlat: ['tanggal_pinjam', 'tanggal_kembali', 'barang_id', 'jumlah', 'nama_peminjam', 'status'],
       PeminjamanKoleksi: ['tanggal_pinjam', 'tanggal_kembali', 'koleksi_id', 'jumlah', 'nama_peminjam', 'status'],
+      Inventaris: ['kode_barang', 'nama_barang', 'kategori', 'jumlah_total', 'dipinjam', 'stok_tersedia', 'satuan', 'kondisi', 'lokasi_simpan'],
+      InventarisKoleksi: ['kode_koleksi', 'judul', 'kategori', 'pengarang', 'tahun', 'jumlah_total', 'dipinjam', 'stok_tersedia', 'kondisi', 'lokasi_simpan'],
+      PresensiLab: ['tanggal', 'waktu', 'username', 'nama', 'role', 'nama_lab', 'tipe', 'jarak_m', 'catatan'],
       PesertaSertifikat: ['nama_peserta', 'peran_peserta', 'nomor_sertifikat', 'token_validasi', 'status_terbit', 'published_at'],
       KegiatanLab: ['tanggal', 'mata_kuliah', 'dosen_asisten', 'topik_praktikum']
     };
     return { ds: ds, cols: colMap[ds] || [], rows: filtered };
   }
 
+  function renderReportSummaryBox(d) {
+    var box = document.getElementById('reportSummaryStrip');
+    if (!box) return;
+    var rows = d.rows || [];
+    if (d.ds === 'Inventaris' || d.ds === 'InventarisKoleksi') {
+      var isKol = d.ds === 'InventarisKoleksi';
+      var totItem = rows.length;
+      var totUnit = rows.reduce(function (s, r) { return s + (parseInt(r.jumlah_total != null ? r.jumlah_total : (r.jumlah || 0), 10) || 0); }, 0);
+      var totPinj = rows.reduce(function (s, r) { return s + (parseInt(r.dipinjam || 0, 10) || 0); }, 0);
+      var totTers = rows.reduce(function (s, r) { return s + (parseInt(r.stok_tersedia != null ? r.stok_tersedia : (r.jumlah || 0), 10) || 0); }, 0);
+      var totBaik = rows.filter(function (r) { return String(r.kondisi || 'Baik').toLowerCase() === 'baik'; }).length;
+      box.classList.remove('d-none');
+      box.innerHTML =
+        '<div class="row g-2">' +
+          '<div class="col-6 col-md-3"><div class="p-2 px-3 rounded-3 bg-primary-subtle"><div class="small text-muted">' + (isKol ? 'Total Judul Koleksi' : 'Total Jenis Alat') + '</div><div class="fs-5 fw-bold text-primary">' + totItem + '</div></div></div>' +
+          '<div class="col-6 col-md-3"><div class="p-2 px-3 rounded-3 bg-info-subtle"><div class="small text-muted">' + (isKol ? 'Total Eksemplar' : 'Total Unit Dimiliki') + '</div><div class="fs-5 fw-bold text-info-emphasis">' + totUnit + '</div></div></div>' +
+          '<div class="col-6 col-md-3"><div class="p-2 px-3 rounded-3 bg-success-subtle"><div class="small text-muted">Stok Tersedia</div><div class="fs-5 fw-bold text-success">' + totTers + ' <small class="fw-normal text-muted">(Dipinjam: ' + totPinj + ')</small></div></div></div>' +
+          '<div class="col-6 col-md-3"><div class="p-2 px-3 rounded-3 bg-warning-subtle"><div class="small text-muted">Kondisi Baik</div><div class="fs-5 fw-bold text-warning-emphasis">' + totBaik + ' / ' + totItem + '</div></div></div>' +
+        '</div>';
+    } else if (d.ds === 'PresensiLab') {
+      var datang = rows.filter(function (r) { return String(r.tipe || '').toLowerCase() !== 'pulang'; }).length;
+      var pulang = rows.filter(function (r) { return String(r.tipe || '').toLowerCase() === 'pulang'; }).length;
+      var perLab = {};
+      rows.forEach(function (r) {
+        var ln = String(r.nama_lab || 'Laboratorium').trim();
+        var vk = String(r.tanggal || '').slice(0, 10) + '|' + String(r.username || '').toLowerCase();
+        if (!perLab[ln]) perLab[ln] = {};
+        perLab[ln][vk] = 1;
+      });
+      var labBadges = Object.keys(perLab).map(function (ln) {
+        return '<span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">' + esc(ln) + ': <b>' + Object.keys(perLab[ln]).length + ' kunjungan</b></span>';
+      }).join(' ');
+      box.classList.remove('d-none');
+      box.innerHTML =
+        '<div class="d-flex flex-wrap align-items-center gap-2 p-2 px-3 rounded-3 bg-light border">' +
+          '<span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">Datang: <b>' + datang + '</b></span>' +
+          '<span class="badge bg-info-subtle text-info-emphasis rounded-pill px-3 py-2">Pulang: <b>' + pulang + '</b></span>' +
+          (labBadges || '<span class="small text-muted">Belum ada catatan kunjungan pada periode ini.</span>') +
+        '</div>';
+    } else {
+      box.classList.add('d-none');
+      box.innerHTML = '';
+    }
+  }
+
   win.renderReportPreviewTable = function (resetPage) {
     var d = getFilteredReportRows();
+    var meta = REPORT_META[d.ds] || { labels: {} };
     document.getElementById('reportRowCount').textContent = d.rows.length;
-    document.getElementById('reportTableHead').innerHTML = '<tr>' + d.cols.map(function (c) { return '<th>' + esc(c.replace(/_/g, ' ').toUpperCase()) + '</th>'; }).join('') + '</tr>';
+    renderReportSummaryBox(d);
+    document.getElementById('reportTableHead').innerHTML = '<tr>' + d.cols.map(function (c) { return '<th>' + esc((meta.labels && meta.labels[c]) || c.replace(/_/g, ' ').toUpperCase()) + '</th>'; }).join('') + '</tr>';
     var pg = win.SilabPager ? win.SilabPager.slice('mod_report', d.rows, {
       defaultSize: 10, containerId: 'pagerReport', unit: 'baris',
       resetPage: !!resetPage, renderFn: function () { win.renderReportPreviewTable(false); }
     }) : { items: d.rows };
     document.getElementById('reportTableBody').innerHTML = pg.items.length ? pg.items.map(function (r) {
-      return '<tr>' + d.cols.map(function (c) { return '<td class="small">' + esc(r[c] || '-') + '</td>'; }).join('') + '</tr>';
+      return '<tr>' + d.cols.map(function (c) {
+        var val = r[c];
+        if (val === 0) val = '0';
+        return '<td class="small">' + esc(val != null && val !== '' ? val : '-') + '</td>';
+      }).join('') + '</tr>';
     }).join('') : '<tr><td colspan="' + Math.max(1, d.cols.length) + '" class="text-center text-muted py-4">Tidak ada data pada periode filter ini.</td></tr>';
   };
 
@@ -744,6 +807,55 @@
         dosen_asisten: 'Dosen / Asisten',
         topik_praktikum: 'Topik Praktikum'
       }
+    },
+    Inventaris: {
+      judul: 'LAPORAN REKAPITULASI TOTAL INVENTARIS ALAT LABORATORIUM',
+      deskripsi: 'rekapitulasi keseluruhan aset dan stok alat laboratorium yang dimiliki',
+      orient: 'landscape',
+      labels: {
+        kode_barang: 'Kode Alat',
+        nama_barang: 'Nama Alat',
+        kategori: 'Kategori',
+        jumlah_total: 'Total Unit',
+        dipinjam: 'Dipinjam',
+        stok_tersedia: 'Tersedia',
+        satuan: 'Satuan',
+        kondisi: 'Kondisi',
+        lokasi_simpan: 'Lokasi Simpan'
+      }
+    },
+    InventarisKoleksi: {
+      judul: 'LAPORAN REKAPITULASI TOTAL INVENTARIS KOLEKSI LABORATORIUM',
+      deskripsi: 'rekapitulasi keseluruhan bahan pustaka dan koleksi laboratorium yang dimiliki',
+      orient: 'landscape',
+      labels: {
+        kode_koleksi: 'Kode Koleksi',
+        judul: 'Judul Koleksi',
+        kategori: 'Kategori',
+        pengarang: 'Pengarang',
+        tahun: 'Tahun',
+        jumlah_total: 'Total Eks.',
+        dipinjam: 'Dipinjam',
+        stok_tersedia: 'Tersedia',
+        kondisi: 'Kondisi',
+        lokasi_simpan: 'Lokasi / Rak'
+      }
+    },
+    PresensiLab: {
+      judul: 'LAPORAN PRESENSI & KUNJUNGAN MAHASISWA LABORATORIUM',
+      deskripsi: 'rekapitulasi kehadiran dan kunjungan mahasiswa pada ruang laboratorium terverifikasi GPS dan kamera',
+      orient: 'landscape',
+      labels: {
+        tanggal: 'Tanggal',
+        waktu: 'Waktu',
+        username: 'NIM / Username',
+        nama: 'Nama Pengunjung',
+        role: 'Peran',
+        nama_lab: 'Laboratorium',
+        tipe: 'Tipe',
+        jarak_m: 'Jarak (m)',
+        catatan: 'Catatan'
+      }
     }
   };
 
@@ -807,6 +919,176 @@
     });
   }
 
+  function generateFormalKopPdf(opts) {
+    if (!(win.jspdf && win.jspdf.jsPDF)) {
+      toast('Library jsPDF belum siap.', 'warning');
+      return;
+    }
+    var s = (win.SilabState && win.SilabState.settings) || {};
+    var kopLogoUrl = s.kop_logo_url || '';
+    var logoPromise = kopLogoUrl
+      ? Q('web.imageDataUrl', { urlOrId: kopLogoUrl })
+          .then(function (r) { return loadNormalizedLogoForPdf((r && r.dataUrl) || ''); })
+          .catch(function () { return null; })
+      : Promise.resolve(null);
+
+    toast('Menyusun dokumen laporan PDF resmi ber-Kop Surat...', 'info');
+    logoPromise.then(function (logoInfo) {
+      var doc = new win.jspdf.jsPDF({ orientation: opts.orient || 'landscape', unit: 'mm', format: 'a4' });
+      var pageW = doc.internal.pageSize.getWidth();
+      var pageH = doc.internal.pageSize.getHeight();
+      var mX = 16;
+
+      var kop1 = s.kop_baris1 || 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
+      var kop2 = s.kop_baris2 || 'UNIVERSITAS ISLAM NEGERI ANTASARI BANJARMASIN';
+      var kop3 = s.kop_baris3 || 'LABORATORIUM PRODI ILMU PERPUSTAKAAN DAN INFORMASI ISLAM';
+      var kopAlm = s.kop_alamat || 'Jl. A. Yani Km. 4,5 Banjarmasin 70235 · Email: lab.ipii@uin-antasari.ac.id';
+
+      // 1. KOP SURAT RESMI (Logo proporsional contain — anti ketarik/stretch!)
+      var hasLogo = false;
+      var maxBoxW = 24;
+      var maxBoxH = 20;
+      if (logoInfo && logoInfo.dataUrl) {
+        try {
+          var scale = Math.min(maxBoxW / Math.max(1, logoInfo.w), maxBoxH / Math.max(1, logoInfo.h));
+          var drawW = logoInfo.w * scale;
+          var drawH = logoInfo.h * scale;
+          var drawX = mX + (maxBoxW - drawW) / 2;
+          var drawY = 11 + (maxBoxH - drawH) / 2;
+          doc.addImage(logoInfo.dataUrl, logoInfo.fmt || 'PNG', drawX, drawY, drawW, drawH);
+          hasLogo = true;
+        } catch (e) {}
+      }
+      var logoSlotW = hasLogo ? (maxBoxW + 4) : 0;
+      var centerX = hasLogo ? (mX + logoSlotW + (pageW - mX * 2 - logoSlotW) / 2) : (pageW / 2);
+      var maxHeaderW = hasLogo ? (pageW - mX * 2 - logoSlotW - 2) : (pageW - mX * 2);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('times', 'bold');
+      doc.setFontSize(11);
+      doc.text(kop1, centerX, 15.5, { align: 'center', maxWidth: maxHeaderW });
+      doc.setFontSize(12.5);
+      doc.text(kop2, centerX, 21, { align: 'center', maxWidth: maxHeaderW });
+      doc.setFontSize(11.5);
+      doc.text(kop3, centerX, 26.2, { align: 'center', maxWidth: maxHeaderW });
+      doc.setFont('times', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text(kopAlm, centerX, 30.8, { align: 'center', maxWidth: maxHeaderW });
+
+      // Garis ganda Kop Surat (tebal + tipis)
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.9);
+      doc.line(mX, 34, pageW - mX, 34);
+      doc.setLineWidth(0.3);
+      doc.line(mX, 35.3, pageW - mX, 35.3);
+
+      // 2. JUDUL DOKUMEN & METADATA FORMAL
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('times', 'bold');
+      doc.setFontSize(12);
+      doc.text(opts.judul || 'LAPORAN RESMI LABORATORIUM', pageW / 2, 43, { align: 'center' });
+      var titleW = Math.min(pageW - mX * 2, doc.getTextWidth(opts.judul || 'LAPORAN RESMI LABORATORIUM'));
+      doc.setLineWidth(0.35);
+      doc.line((pageW - titleW) / 2, 44.3, (pageW + titleW) / 2, 44.3);
+
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10);
+      var curY = 51;
+      (opts.metaLines || []).forEach(function (line) {
+        var wrapped = doc.splitTextToSize(String(line), pageW - mX * 2);
+        doc.text(wrapped, mX, curY);
+        curY += wrapped.length * 4.8;
+      });
+      curY += 1.5;
+
+      if (opts.intro) {
+        var introLines = doc.splitTextToSize(opts.intro, pageW - mX * 2);
+        doc.text(introLines, mX, curY);
+        curY += introLines.length * 4.8 + 2;
+      }
+
+      // 3. TABEL DOKUMEN FORMAL
+      var headColor = hexToRgbTuple(s.primary_color || '#334155');
+      var tblCfg = {
+        head: [opts.headers],
+        body: opts.bodyRows,
+        startY: curY,
+        margin: { left: mX, right: mX, bottom: 20 },
+        theme: 'grid',
+        styles: {
+          font: 'times',
+          fontSize: 9,
+          cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: 0.2,
+          overflow: 'linebreak',
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: headColor,
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          halign: 'center',
+          cellPadding: { top: 3.2, right: 3, bottom: 3.2, left: 3 }
+        },
+        footStyles: {
+          fillColor: [226, 232, 240],
+          textColor: [15, 23, 42],
+          fontStyle: 'bold'
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: { 0: { halign: 'center', cellWidth: 10 } },
+        didDrawPage: function () {
+          doc.setFont('times', 'italic');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text('Dokumen Resmi — Dicetak melalui ' + (s.judul || 'SILabIPII'), mX, pageH - 9);
+        }
+      };
+      if (opts.footRows && opts.footRows.length) tblCfg.foot = opts.footRows;
+      doc.autoTable(tblCfg);
+
+      // 4. BLOK TANDA TANGAN PEJABAT (KANAN BAWAH)
+      var finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 12 : curY + 20;
+      if (finalY + 42 > pageH - 12) {
+        doc.addPage();
+        finalY = 24;
+      }
+      var sigX = pageW - mX - 72;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Banjarmasin, ' + formatTglIndoClient(new Date()), sigX, finalY);
+      doc.text(s.kop_ttd_jabatan || 'Kepala Laboratorium Prodi IPII', sigX, finalY + 5.5);
+
+      doc.setFont('times', 'bold');
+      var ttdNama = s.kop_ttd_nama || 'Kepala Laboratorium';
+      doc.text(ttdNama, sigX, finalY + 27);
+      var nmW = doc.getTextWidth(ttdNama);
+      doc.setLineWidth(0.3);
+      doc.line(sigX, finalY + 28, sigX + nmW, finalY + 28);
+
+      doc.setFont('times', 'normal');
+      doc.setFontSize(9.5);
+      doc.text(s.kop_ttd_nip || 'NIP. -', sigX, finalY + 33);
+
+      // Penomoran halaman seluruh lembar
+      var totalPages = doc.internal.getNumberOfPages();
+      for (var p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setFont('times', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Halaman ' + p + ' dari ' + totalPages, pageW - mX, pageH - 9, { align: 'right' });
+      }
+
+      doc.save((opts.fileBase || 'Laporan_SILabIPII') + '.pdf');
+      toast('Laporan PDF resmi ber-Kop Surat berhasil diunduh!');
+    });
+  }
+
   win.exportAnalyticsData = function (format) {
     var d = getFilteredReportRows();
     if (!d.rows.length) { toast('Tidak ada data untuk diunduh pada periode ini.', 'warning'); return; }
@@ -823,10 +1105,42 @@
     var bodyRows = d.rows.map(function (r, idx) {
       return [String(idx + 1)].concat(cols.map(function (c) {
         if (c === 'nomor_surat') return String(r.nomor_surat || r.kode_bukti || '-');
+        if (r[c] === 0) return '0';
         return r[c] == null || r[c] === '' ? '-' : String(r[c]);
       }));
     });
-    var matrix = [headers].concat(bodyRows);
+
+    // Hitung baris total rekap untuk Inventaris Alat / Koleksi
+    var footRows = [];
+    var extraMetaLines = [];
+    if (d.ds === 'Inventaris' || d.ds === 'InventarisKoleksi') {
+      var totU = d.rows.reduce(function (s, r) { return s + (parseInt(r.jumlah_total != null ? r.jumlah_total : (r.jumlah || 0), 10) || 0); }, 0);
+      var totP = d.rows.reduce(function (s, r) { return s + (parseInt(r.dipinjam || 0, 10) || 0); }, 0);
+      var totT = d.rows.reduce(function (s, r) { return s + (parseInt(r.stok_tersedia != null ? r.stok_tersedia : (r.jumlah || 0), 10) || 0); }, 0);
+      var totalRow = headers.map(function () { return ''; });
+      totalRow[0] = '';
+      totalRow[1] = 'TOTAL REKAP';
+      totalRow[2] = d.rows.length + (d.ds === 'InventarisKoleksi' ? ' Judul' : ' Jenis');
+      cols.forEach(function (c, ci) {
+        if (c === 'jumlah_total') totalRow[ci + 1] = String(totU);
+        if (c === 'dipinjam') totalRow[ci + 1] = String(totP);
+        if (c === 'stok_tersedia') totalRow[ci + 1] = String(totT);
+      });
+      footRows.push(totalRow);
+      extraMetaLines.push('Rekap Total         : ' + d.rows.length + (d.ds === 'InventarisKoleksi' ? ' judul koleksi' : ' jenis alat') + ' | Total Dimiliki: ' + totU + ' | Sedang Dipinjam: ' + totP + ' | Tersedia: ' + totT);
+    } else if (d.ds === 'PresensiLab') {
+      var perLabSum = {};
+      d.rows.forEach(function (r) {
+        var ln = String(r.nama_lab || 'Laboratorium').trim();
+        var vk = String(r.tanggal || '').slice(0, 10) + '|' + String(r.username || '').toLowerCase();
+        if (!perLabSum[ln]) perLabSum[ln] = {};
+        perLabSum[ln][vk] = 1;
+      });
+      var labText = Object.keys(perLabSum).map(function (ln) { return ln + ' (' + Object.keys(perLabSum[ln]).length + ' kunjungan)'; }).join(', ');
+      if (labText) extraMetaLines.push('Rekap per Lab       : ' + labText);
+    }
+
+    var matrix = [headers].concat(bodyRows).concat(footRows);
 
     if (format === 'xlsx' && win.XLSX) {
       var ws = win.XLSX.utils.aoa_to_sheet(matrix);
@@ -839,162 +1153,27 @@
       var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileBase + '.csv'; a.click();
       toast('Laporan CSV berhasil diunduh!');
-    } else if (format === 'pdf' && win.jspdf && win.jspdf.jsPDF) {
-      // Item #14: Laporan PDF Dokumen Formal ber-Kop Surat Kustom & Blok Tanda Tangan
+    } else if (format === 'pdf') {
       var s = (win.SilabState && win.SilabState.settings) || {};
-      var kopLogoUrl = s.kop_logo_url || '';
-      var logoPromise = kopLogoUrl
-        ? Q('web.imageDataUrl', { urlOrId: kopLogoUrl })
-            .then(function (r) { return loadNormalizedLogoForPdf((r && r.dataUrl) || ''); })
-            .catch(function () { return null; })
-        : Promise.resolve(null);
-
-      toast('Menyusun dokumen laporan PDF resmi ber-Kop Surat...', 'info');
-      logoPromise.then(function (logoInfo) {
-        var doc = new win.jspdf.jsPDF({ orientation: meta.orient || 'landscape', unit: 'mm', format: 'a4' });
-        var pageW = doc.internal.pageSize.getWidth();
-        var pageH = doc.internal.pageSize.getHeight();
-        var mX = 16;
-
-        var kop1 = s.kop_baris1 || 'KEMENTERIAN AGAMA REPUBLIK INDONESIA';
-        var kop2 = s.kop_baris2 || 'UNIVERSITAS ISLAM NEGERI ANTASARI BANJARMASIN';
-        var kop3 = s.kop_baris3 || 'LABORATORIUM PRODI ILMU PERPUSTAKAAN DAN INFORMASI ISLAM';
-        var kopAlm = s.kop_alamat || 'Jl. A. Yani Km. 4,5 Banjarmasin 70235 · Email: lab.ipii@uin-antasari.ac.id';
-
-        // 1. KOP SURAT RESMI (Logo proporsional contain — anti ketarik/stretch!)
-        var hasLogo = false;
-        var maxBoxW = 24;
-        var maxBoxH = 20;
-        if (logoInfo && logoInfo.dataUrl) {
-          try {
-            var scale = Math.min(maxBoxW / Math.max(1, logoInfo.w), maxBoxH / Math.max(1, logoInfo.h));
-            var drawW = logoInfo.w * scale;
-            var drawH = logoInfo.h * scale;
-            var drawX = mX + (maxBoxW - drawW) / 2;
-            var drawY = 11 + (maxBoxH - drawH) / 2;
-            doc.addImage(logoInfo.dataUrl, logoInfo.fmt || 'PNG', drawX, drawY, drawW, drawH);
-            hasLogo = true;
-          } catch (e) {}
-        }
-        var logoSlotW = hasLogo ? (maxBoxW + 4) : 0;
-        var centerX = hasLogo ? (mX + logoSlotW + (pageW - mX * 2 - logoSlotW) / 2) : (pageW / 2);
-        var maxHeaderW = hasLogo ? (pageW - mX * 2 - logoSlotW - 2) : (pageW - mX * 2);
-
-        doc.setTextColor(15, 23, 42);
-        doc.setFont('times', 'bold');
-        doc.setFontSize(11);
-        doc.text(kop1, centerX, 15.5, { align: 'center', maxWidth: maxHeaderW });
-        doc.setFontSize(12.5);
-        doc.text(kop2, centerX, 21, { align: 'center', maxWidth: maxHeaderW });
-        doc.setFontSize(11.5);
-        doc.text(kop3, centerX, 26.2, { align: 'center', maxWidth: maxHeaderW });
-        doc.setFont('times', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(71, 85, 105);
-        doc.text(kopAlm, centerX, 30.8, { align: 'center', maxWidth: maxHeaderW });
-
-        // Garis ganda Kop Surat (tebal + tipis)
-        doc.setDrawColor(15, 23, 42);
-        doc.setLineWidth(0.9);
-        doc.line(mX, 34, pageW - mX, 34);
-        doc.setLineWidth(0.3);
-        doc.line(mX, 35.3, pageW - mX, 35.3);
-
-        // 2. JUDUL DOKUMEN & NARASI PENGANTAR FORMAL
-        var rangeText = (ModState.analyticsData && ModState.analyticsData.range)
-          ? (ModState.analyticsData.range.start + ' s/d ' + ModState.analyticsData.range.end)
-          : period;
-
-        doc.setTextColor(15, 23, 42);
-        doc.setFont('times', 'bold');
-        doc.setFontSize(12);
-        doc.text(meta.judul, pageW / 2, 43, { align: 'center' });
-        var titleW = Math.min(pageW - mX * 2, doc.getTextWidth(meta.judul));
-        doc.setLineWidth(0.35);
-        doc.line((pageW - titleW) / 2, 44.3, (pageW + titleW) / 2, 44.3);
-
-        doc.setFont('times', 'normal');
-        doc.setFontSize(10);
-        doc.text('Periode Pelaporan  : ' + rangeText, mX, 51);
-        doc.text('Tanggal Cetak       : ' + formatTglIndoClient(new Date()), mX, 56);
-        doc.text('Jumlah Catatan      : ' + d.rows.length + ' entri resmi', mX, 61);
-
-        var intro = 'Berikut disampaikan dokumen ' + meta.deskripsi + ' pada ' + (s.judul || 'Laboratorium Prodi IPII UIN Antasari') + ' untuk periode ' + rangeText + ' sebagaimana tercatat dalam sistem informasi laboratorium:';
-        var introLines = doc.splitTextToSize(intro, pageW - mX * 2);
-        doc.text(introLines, mX, 68);
-        var startTableY = 68 + introLines.length * 4.8 + 2;
-
-        // 3. TABEL DOKUMEN FORMAL (RAPI, BUKAN DUMP EXCEL)
-        var headColor = hexToRgbTuple(s.primary_color || '#334155');
-        doc.autoTable({
-          head: [headers],
-          body: bodyRows,
-          startY: startTableY,
-          margin: { left: mX, right: mX, bottom: 20 },
-          theme: 'grid',
-          styles: {
-            font: 'times',
-            fontSize: 9,
-            cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
-            textColor: [15, 23, 42],
-            lineColor: [203, 213, 225],
-            lineWidth: 0.2,
-            overflow: 'linebreak',
-            valign: 'middle'
-          },
-          headStyles: {
-            fillColor: headColor,
-            textColor: [255, 255, 255],
-            fontStyle: 'bold',
-            halign: 'center',
-            cellPadding: { top: 3.2, right: 3, bottom: 3.2, left: 3 }
-          },
-          alternateRowStyles: { fillColor: [248, 250, 252] },
-          columnStyles: { 0: { halign: 'center', cellWidth: 10 } },
-          didDrawPage: function () {
-            doc.setFont('times', 'italic');
-            doc.setFontSize(8);
-            doc.setTextColor(100, 116, 139);
-            doc.text('Dokumen Resmi — Dicetak melalui ' + (s.judul || 'SILabIPII'), mX, pageH - 9);
-          }
-        });
-
-        // 4. BLOK TANDA TANGAN PEJABAT (KANAN BAWAH)
-        var finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 12 : startTableY + 20;
-        if (finalY + 42 > pageH - 12) {
-          doc.addPage();
-          finalY = 24;
-        }
-        var sigX = pageW - mX - 72;
-        doc.setFont('times', 'normal');
-        doc.setFontSize(10);
-        doc.setTextColor(15, 23, 42);
-        doc.text('Banjarmasin, ' + formatTglIndoClient(new Date()), sigX, finalY);
-        doc.text(s.kop_ttd_jabatan || 'Kepala Laboratorium Prodi IPII', sigX, finalY + 5.5);
-
-        doc.setFont('times', 'bold');
-        var ttdNama = s.kop_ttd_nama || 'Kepala Laboratorium';
-        doc.text(ttdNama, sigX, finalY + 27);
-        var nmW = doc.getTextWidth(ttdNama);
-        doc.setLineWidth(0.3);
-        doc.line(sigX, finalY + 28, sigX + nmW, finalY + 28);
-
-        doc.setFont('times', 'normal');
-        doc.setFontSize(9.5);
-        doc.text(s.kop_ttd_nip || 'NIP. -', sigX, finalY + 33);
-
-        // Penomoran halaman seluruh lembar
-        var totalPages = doc.internal.getNumberOfPages();
-        for (var p = 1; p <= totalPages; p++) {
-          doc.setPage(p);
-          doc.setFont('times', 'normal');
-          doc.setFontSize(8);
-          doc.setTextColor(100, 116, 139);
-          doc.text('Halaman ' + p + ' dari ' + totalPages, pageW - mX, pageH - 9, { align: 'right' });
-        }
-
-        doc.save(fileBase + '.pdf');
-        toast('Laporan PDF resmi ber-Kop Surat berhasil diunduh!');
+      var rangeText = (d.ds === 'Inventaris' || d.ds === 'InventarisKoleksi')
+        ? ('Posisi Aset per ' + formatTglIndoClient(new Date()))
+        : ((ModState.analyticsData && ModState.analyticsData.range)
+            ? (ModState.analyticsData.range.start + ' s/d ' + ModState.analyticsData.range.end)
+            : period);
+      var metaLines = [
+        'Periode Pelaporan  : ' + rangeText,
+        'Tanggal Cetak       : ' + formatTglIndoClient(new Date()),
+        'Jumlah Catatan      : ' + d.rows.length + ' entri resmi'
+      ].concat(extraMetaLines);
+      generateFormalKopPdf({
+        judul: meta.judul,
+        orient: meta.orient || 'landscape',
+        metaLines: metaLines,
+        intro: 'Berikut disampaikan dokumen ' + meta.deskripsi + ' pada ' + (s.judul || 'Laboratorium Prodi IPII UIN Antasari') + ' (' + rangeText + ') sebagaimana tercatat dalam sistem informasi laboratorium:',
+        headers: headers,
+        bodyRows: bodyRows,
+        footRows: footRows,
+        fileBase: fileBase
       });
     }
   };
@@ -1633,6 +1812,20 @@
         ['nama_kegiatan', 'tanggal', 'tema_kegiatan', 'nama_peserta', 'nim', 'peran', 'nomor_sertifikat', 'email', 'pdf_url'],
         ['Workshop Otomasi Perpustakaan SLiMS', '2025-10-15', 'Penguatan Kompetensi Pustakawan Digital', 'Ahmad Fauzi', '220104010001', 'Peserta', '001/Un.14/III.5/PP.00.9/X/2025', 'ahmad@mhs.uin-antasari.ac.id', '']
       ];
+    } else if (kind === 'inv_alat') {
+      fname = 'Template_Impor_Inventaris_Alat_SILabIPII.xlsx';
+      aoa = [
+        ['kode_barang', 'nama_barang', 'kategori', 'jumlah', 'satuan', 'kondisi', 'lokasi_simpan'],
+        ['ALT-001', 'Scanner Barcode Wireless 2D', 'Elektronik', 5, 'Unit', 'Baik', 'Lemari A - Lab Komputer IPII'],
+        ['ALT-002', 'Kamera Dokumentasi Mirrorless', 'Multimedia', 2, 'Unit', 'Baik', 'Lemari B - Lab Preservasi']
+      ];
+    } else if (kind === 'inv_koleksi') {
+      fname = 'Template_Impor_Inventaris_Koleksi_SILabIPII.xlsx';
+      aoa = [
+        ['kode_koleksi', 'judul', 'kategori', 'pengarang', 'tahun', 'jumlah', 'kondisi', 'lokasi_simpan'],
+        ['KOL-001', 'Pengantar Ilmu Perpustakaan dan Informasi', 'Buku', 'Sulistyo-Basuki', '2022', 4, 'Baik', 'Rak A1 - Lab Pengolahan'],
+        ['KOL-002', 'Klasifikasi Desimal Dewey (DDC) Edisi 23', 'Buku', 'OCLC', '2021', 3, 'Baik', 'Rak Referensi Utama']
+      ];
     }
     var ws = win.XLSX.utils.aoa_to_sheet(aoa);
     var wb = win.XLSX.utils.book_new();
@@ -1699,6 +1892,113 @@
       win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUserImport')).hide();
       Swal.fire('Impor Pengguna Selesai', res.message, 'success');
       if (win.showPage) win.showPage('users', null, false);
+    }).catch(function (err) { Swal.fire('Gagal Impor', err.message, 'error'); });
+  };
+
+  // === IMPOR MASSAL INVENTARIS ALAT & KOLEKSI (v2.3.0) ===
+
+  win.updateInvImportHelp = function () {
+    var kind = (document.getElementById('invImportKind') || {}).value || 'alat';
+    var hint = document.getElementById('invImportColHint');
+    if (hint) {
+      hint.innerHTML = kind === 'koleksi'
+        ? 'Kolom didukung (Koleksi): <code>kode_koleksi</code>, <code>judul</code> (wajib), <code>kategori</code>, <code>pengarang</code>, <code>tahun</code>, <code>jumlah</code>, <code>kondisi</code>, <code>lokasi_simpan</code>.'
+        : 'Kolom didukung (Alat): <code>kode_barang</code>, <code>nama_barang</code> (wajib), <code>kategori</code>, <code>jumlah</code>, <code>satuan</code>, <code>kondisi</code>, <code>lokasi_simpan</code>.';
+    }
+    var fileEl = document.getElementById('invImportFile');
+    if (fileEl && fileEl.files && fileEl.files[0]) {
+      win.previewInvImportFile(fileEl);
+    }
+  };
+
+  win.openModalInvImport = function () {
+    var f = document.getElementById('invImportFile'); if (f) f.value = '';
+    var p = document.getElementById('invImportPreview'); if (p) p.innerHTML = '';
+    var btn = document.getElementById('btnRunInvImport'); if (btn) btn.disabled = true;
+    var tabKol = document.getElementById('tab-inv-koleksi');
+    var kindSel = document.getElementById('invImportKind');
+    if (kindSel) kindSel.value = (tabKol && tabKol.classList.contains('active')) ? 'koleksi' : 'alat';
+    ModState.invImportRows = [];
+    win.updateInvImportHelp();
+    win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalInvImport')).show();
+  };
+
+  win.previewInvImportFile = function (input) {
+    var file = input.files && input.files[0];
+    var box = document.getElementById('invImportPreview');
+    var btn = document.getElementById('btnRunInvImport');
+    var kind = (document.getElementById('invImportKind') || {}).value || 'alat';
+    ModState.invImportRows = [];
+    if (btn) btn.disabled = true;
+    if (!file) { if (box) box.innerHTML = ''; return; }
+
+    parseSpreadsheetFile(file).then(function (rows) {
+      var mapped = [];
+      if (kind === 'koleksi') {
+        mapped = rows.map(function (raw) {
+          var r = normRowKeys(raw);
+          return {
+            kode_koleksi: r.kode_koleksi || r.kode || r.isbn || '',
+            judul: r.judul || r.judul_koleksi || r.nama || '',
+            kategori: r.kategori || 'Buku',
+            pengarang: r.pengarang || r.penulis || '-',
+            tahun: r.tahun || '',
+            jumlah: parseInt(r.jumlah || r.eksemplar || r.qty || 1, 10) || 1,
+            kondisi: r.kondisi || 'Baik',
+            lokasi_simpan: r.lokasi_simpan || r.lokasi || r.rak || 'Rak Koleksi Lab'
+          };
+        }).filter(function (x) { return x.judul; });
+      } else {
+        mapped = rows.map(function (raw) {
+          var r = normRowKeys(raw);
+          return {
+            kode_barang: r.kode_barang || r.kode || '',
+            nama_barang: r.nama_barang || r.nama || r.barang || '',
+            kategori: r.kategori || 'Umum',
+            jumlah: parseInt(r.jumlah || r.stok || r.qty || 1, 10) || 1,
+            satuan: r.satuan || 'Unit',
+            kondisi: r.kondisi || 'Baik',
+            lokasi_simpan: r.lokasi_simpan || r.lokasi || 'Ruang Lab IPII'
+          };
+        }).filter(function (x) { return x.nama_barang; });
+      }
+
+      ModState.invImportRows = mapped;
+      if (!mapped.length) {
+        box.innerHTML = '<div class="alert alert-warning py-2 mb-0">Tidak ditemukan baris ' + esc(kind) + ' yang valid. Pastikan nama kolom sesuai template.</div>';
+        return;
+      }
+      var previewHtml = mapped.slice(0, 10).map(function (x) {
+        if (kind === 'koleksi') {
+          return '<tr><td><code>' + esc(x.kode_koleksi || 'AUTO') + '</code></td><td>' + esc(x.judul) + '</td><td>' + esc(x.pengarang) + '</td><td>' + esc(x.jumlah) + '</td><td>' + esc(x.kondisi) + '</td></tr>';
+        }
+        return '<tr><td><code>' + esc(x.kode_barang || 'AUTO') + '</code></td><td>' + esc(x.nama_barang) + '</td><td>' + esc(x.kategori) + '</td><td>' + esc(x.jumlah) + ' ' + esc(x.satuan) + '</td><td>' + esc(x.kondisi) + '</td></tr>';
+      }).join('');
+      var headHtml = kind === 'koleksi'
+        ? '<tr><th>Kode</th><th>Judul Koleksi</th><th>Pengarang</th><th>Jml</th><th>Kondisi</th></tr>'
+        : '<tr><th>Kode</th><th>Nama Alat</th><th>Kategori</th><th>Jumlah</th><th>Kondisi</th></tr>';
+      box.innerHTML = '<div class="alert alert-success py-2 mb-2">Ditemukan <b>' + mapped.length + ' baris ' + (kind === 'koleksi' ? 'koleksi' : 'alat') + '</b> siap diimpor (menampilkan maks. 10 baris pertama):</div>' +
+        '<div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead>' + headHtml + '</thead><tbody>' + previewHtml + '</tbody></table></div>';
+      if (btn) btn.disabled = false;
+    }).catch(function (err) {
+      box.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + esc(err.message) + '</div>';
+    });
+  };
+
+  win.submitInvBulkImportUI = function () {
+    if (!ModState.invImportRows.length) return;
+    var kind = (document.getElementById('invImportKind') || {}).value || 'alat';
+    var overwrite = !!(document.getElementById('invImportOverwrite') || {}).checked;
+    var targetSheet = kind === 'koleksi' ? 'InventarisKoleksi' : 'Inventaris';
+    toast('Mengimpor ' + ModState.invImportRows.length + ' data ' + kind + '...', 'info');
+    M('inventaris.bulkImport', {
+      kind: kind,
+      rows: ModState.invImportRows,
+      updateExisting: overwrite
+    }, { sesudah: [['data.list', { sheet: targetSheet }]] }).then(function (res) {
+      win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalInvImport')).hide();
+      Swal.fire('Impor Inventaris Selesai', res.message, 'success');
+      if (win.showPage) win.showPage('inventaris', null, false);
     }).catch(function (err) { Swal.fire('Gagal Impor', err.message, 'error'); });
   };
 
@@ -2065,5 +2365,831 @@
     }
 
     win.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalLabGallery')).show();
+  };
+
+  // =========================================================================
+  // 11. MODUL PRESENSI KUNJUNGAN LABORATORIUM (GPS + KAMERA LANGSUNG — v2.3.0)
+  // =========================================================================
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    var R = 6371e3;
+    var p1 = Number(lat1) * Math.PI / 180;
+    var p2 = Number(lat2) * Math.PI / 180;
+    var dp = (Number(lat2) - Number(lat1)) * Math.PI / 180;
+    var dl = (Number(lon2) - Number(lon1)) * Math.PI / 180;
+    var a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+      Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function startPresensiClock() {
+    var tick = function () {
+      var now = new Date();
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      var bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      var clk = document.getElementById('presLiveClock');
+      var dt = document.getElementById('presLiveDate');
+      if (clk) clk.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+      if (dt) dt.textContent = hari[now.getDay()] + ', ' + now.getDate() + ' ' + bln[now.getMonth()] + ' ' + now.getFullYear();
+    };
+    tick();
+    if (ModState.presClockTimer) clearInterval(ModState.presClockTimer);
+    ModState.presClockTimer = setInterval(tick, 1000);
+  }
+
+  win.stopPresensiClock = function () {
+    if (ModState.presClockTimer) {
+      clearInterval(ModState.presClockTimer);
+      ModState.presClockTimer = null;
+    }
+  };
+
+  win.stopPresensiCamera = function () {
+    if (ModState.presCameraStream) {
+      try {
+        ModState.presCameraStream.getTracks().forEach(function (t) { t.stop(); });
+      } catch (e) {}
+      ModState.presCameraStream = null;
+    }
+    var video = document.getElementById('presVideo');
+    if (video) {
+      try { video.srcObject = null; } catch (e) {}
+      video.classList.add('d-none');
+    }
+    var btnSnap = document.getElementById('btnPresSnap');
+    var btnStart = document.getElementById('btnPresStartCam');
+    var ph = document.getElementById('presCamPlaceholder');
+    if (btnSnap) btnSnap.classList.add('d-none');
+    if (!ModState.presPhotoBase64) {
+      if (btnStart) btnStart.classList.remove('d-none');
+      if (ph) ph.classList.remove('d-none');
+    }
+  };
+
+  win.switchPresensiTab = function (tabKey) {
+    var map = { dash: 'btnTabPresDash', mulai: 'btnTabPresMulai', riwayat: 'btnTabPresRiwayat' };
+    var btn = document.getElementById(map[tabKey] || 'btnTabPresDash');
+    if (btn && win.bootstrap && win.bootstrap.Tab) {
+      win.bootstrap.Tab.getOrCreateInstance(btn).show();
+      if (tabKey === 'mulai') win.onOpenPresensiMulaiTab();
+      else {
+        win.stopPresensiCamera();
+        if (tabKey === 'riwayat') win.renderPresensiHistoryTable(false);
+      }
+    }
+  };
+
+  win.openLokasiPresensiFromPresensi = function () {
+    if (win.showPage) win.showPage('pengaturan');
+    setTimeout(function () {
+      var tabBtn = document.querySelector('#page-pengaturan [data-bs-target="#tab-set-lokasi-presensi"]');
+      if (tabBtn && win.bootstrap && win.bootstrap.Tab) {
+        win.bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+      }
+      win.loadLokasiPresensiAdmin(true);
+    }, 120);
+  };
+
+  win.loadPresensiPage = function (force) {
+    startPresensiClock();
+    Q('presensi.list', {}, { paksa: !!force }).then(function (data) {
+      if (!data) return;
+      ModState.presensiData = data;
+      var dateInp = document.getElementById('presFilterDate');
+      var monthInp = document.getElementById('presFilterMonth');
+      if (dateInp && !dateInp.value) dateInp.value = data.today || new Date().toISOString().slice(0, 10);
+      if (monthInp && !monthInp.value) monthInp.value = data.currentMonth || new Date().toISOString().slice(0, 7);
+
+      var sub = document.getElementById('presPageSubtitle');
+      var rTabLbl = document.getElementById('presRiwayatTabLabel');
+      var perLabSub = document.getElementById('presPerLabSub');
+      if (data.isAdminScope) {
+        if (sub) sub.textContent = 'Pantau kehadiran & laporan kunjungan seluruh mahasiswa di laboratorium serta kelola titik GPS.';
+        if (rTabLbl) rTabLbl.textContent = 'Laporan & Riwayat Semua Mahasiswa';
+        if (perLabSub) perLabSub.textContent = 'Rekapitulasi total kunjungan seluruh mahasiswa ke masing-masing ruang laboratorium.';
+      } else {
+        if (sub) sub.textContent = 'Catat kehadiran kunjungan laboratorium berbasis verifikasi GPS dan foto kamera langsung.';
+        if (rTabLbl) rTabLbl.textContent = 'Riwayat & Cetak Presensi';
+        if (perLabSub) perLabSub.textContent = 'Total kunjungan Anda ke masing-masing ruang laboratorium terdaftar.';
+      }
+
+      renderPresensiDashboard(data);
+      populatePresensiLocationSelectors(data);
+      win.renderPresensiHistoryTable(false);
+      win.onChangePresensiLokasi();
+    }).catch(function (err) { toast(err.message, 'error'); });
+  };
+
+  function renderPresensiDashboard(data) {
+    var st = (data && data.stats) || {};
+    var setT = function (id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
+    setT('presStatBulan', st.bulanIni || 0);
+    setT('presStatDatang', st.totalDatang || 0);
+    setT('presStatPulang', st.totalPulang || 0);
+    setT('presStatTotal', st.totalKunjungan || 0);
+
+    var hintEl = document.getElementById('presTodayQuickHint');
+    if (hintEl) {
+      var todayKeys = Object.keys(data.todayStatusByLab || {});
+      if (todayKeys.length) {
+        var doneCount = todayKeys.filter(function (k) { return data.todayStatusByLab[k].datang; }).length;
+        hintEl.textContent = 'Hari ini Anda telah melakukan presensi di ' + doneCount + ' lokasi laboratorium.';
+      } else {
+        hintEl.textContent = 'Anda belum melakukan presensi kunjungan lab hari ini.';
+      }
+    }
+
+    var grid = document.getElementById('presLabSummaryGrid');
+    if (!grid) return;
+    var list = data.perLab || [];
+    if (!list.length) {
+      grid.innerHTML = '<div class="col-12"><div class="alert alert-light border small text-center mb-0">Belum ada titik lokasi laboratorium yang diatur Admin.</div></div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (lab) {
+      var todayLab = (data.todayStatusByLab && lab.lokasi_id) ? data.todayStatusByLab[lab.lokasi_id] : null;
+      var todayBadge = '';
+      if (todayLab && todayLab.datang && todayLab.pulang) {
+        todayBadge = '<span class="badge bg-success-subtle text-success rounded-pill">Hari ini: Datang &amp; Pulang</span>';
+      } else if (todayLab && todayLab.datang) {
+        todayBadge = '<span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">Hari ini: Datang (' + esc(String(todayLab.datang).slice(0, 5)) + ')</span>';
+      } else {
+        todayBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Belum presensi hari ini</span>';
+      }
+      return '<div class="col-md-6 col-xl-4">' +
+        '<div class="pres-lab-card h-100 d-flex flex-column justify-content-between">' +
+          '<div>' +
+            '<div class="d-flex align-items-start justify-content-between gap-2 mb-2">' +
+              '<div class="fw-bold"><i class="fas fa-flask text-primary me-2"></i>' + esc(lab.nama_lab) + '</div>' +
+              '<span class="badge bg-primary rounded-pill">' + (lab.totalKunjungan || 0) + 'x</span>' +
+            '</div>' +
+            '<div class="small text-muted mb-2">Bulan ini: <b>' + (lab.bulanIni || 0) + ' kunjungan</b> · Datang: <b>' + (lab.datang || 0) + '</b> · Pulang: <b>' + (lab.pulang || 0) + '</b></div>' +
+          '</div>' +
+          '<div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top">' +
+            todayBadge +
+            '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="quickStartPresensiForLab(\'' + esc(lab.lokasi_id || '') + '\')">Presensi</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  win.quickStartPresensiForLab = function (locId) {
+    win.switchPresensiTab('mulai');
+    var sel = document.getElementById('presLokasiSelect');
+    if (sel && locId) {
+      sel.value = locId;
+      win.onChangePresensiLokasi();
+    }
+  };
+
+  function populatePresensiLocationSelectors(data) {
+    var locs = (data && data.activeLocations) || [];
+    var sel = document.getElementById('presLokasiSelect');
+    if (sel) {
+      var prev = sel.value;
+      if (!locs.length) {
+        sel.innerHTML = '<option value="">-- Belum ada titik lokasi GPS aktif --</option>';
+      } else {
+        sel.innerHTML = locs.map(function (l) {
+          return '<option value="' + esc(l.id) + '">' + esc(l.nama_lab) + ' (Radius ' + esc(l.radius_m || 100) + ' m)</option>';
+        }).join('');
+        if (prev && locs.some(function (l) { return String(l.id) === String(prev); })) sel.value = prev;
+      }
+    }
+    var filterLab = document.getElementById('presFilterLab');
+    if (filterLab) {
+      var prevF = filterLab.value;
+      var namesMap = {};
+      ((data && data.locations) || []).forEach(function (l) { if (l.nama_lab) namesMap[l.nama_lab] = 1; });
+      ((data && data.records) || []).forEach(function (r) { if (r.nama_lab) namesMap[r.nama_lab] = 1; });
+      var names = Object.keys(namesMap).sort();
+      filterLab.innerHTML = '<option value="">Semua Laboratorium</option>' + names.map(function (nm) {
+        return '<option value="' + esc(nm) + '">' + esc(nm) + '</option>';
+      }).join('');
+      if (prevF && namesMap[prevF]) filterLab.value = prevF;
+    }
+  }
+
+  function getSelectedPresensiLocation() {
+    var sel = document.getElementById('presLokasiSelect');
+    var id = sel ? sel.value : '';
+    var locs = (ModState.presensiData && ModState.presensiData.activeLocations) || [];
+    return locs.find(function (l) { return String(l.id) === String(id); }) || null;
+  }
+
+  win.onOpenPresensiMulaiTab = function () {
+    win.onChangePresensiLokasi();
+    win.startPresensiGPS();
+  };
+
+  win.onChangePresensiLokasi = function () {
+    var loc = getSelectedPresensiLocation();
+    var coordsEl = document.getElementById('presTargetCoords');
+    var radEl = document.getElementById('presGpsRadius');
+    var tipeSel = document.getElementById('presTipeSelect');
+    var tipeInfo = document.getElementById('presTipeInfo');
+    var lockEl = document.getElementById('presLockNotice');
+
+    if (!loc) {
+      if (coordsEl) coordsEl.textContent = 'Belum ada titik lokasi presensi aktif. Hubungi Super Admin untuk menambahkan koordinat GPS lab.';
+      if (radEl) radEl.textContent = '-';
+      ModState.presInRange = false;
+      win.checkPresensiEligibility();
+      return;
+    }
+
+    var rad = parseInt(loc.radius_m || 100, 10) || 100;
+    if (coordsEl) {
+      coordsEl.innerHTML = 'Koordinat target: <code>' + Number(loc.latitude).toFixed(6) + ', ' + Number(loc.longitude).toFixed(6) + '</code>' +
+        (loc.keterangan ? ' · ' + esc(loc.keterangan) : '');
+    }
+    if (radEl) radEl.textContent = rad + ' meter';
+
+    // Sinkronisasi status Datang / Pulang hari ini pada lokasi yang dipilih
+    var todayMap = (ModState.presensiData && ModState.presensiData.todayStatusByLab) || {};
+    var st = todayMap[loc.id] || { datang: null, pulang: null };
+    if (tipeSel) {
+      var optDatang = tipeSel.querySelector('option[value="Datang"]');
+      var optPulang = tipeSel.querySelector('option[value="Pulang"]');
+      if (optDatang) {
+        optDatang.disabled = !!st.datang;
+        optDatang.textContent = st.datang ? ('Presensi Datang (Sudah tercatat ' + String(st.datang).slice(0, 5) + ')') : 'Presensi Datang (Masuk Lab)';
+      }
+      if (optPulang) {
+        optPulang.disabled = !!st.pulang;
+        optPulang.textContent = st.pulang ? ('Presensi Pulang (Sudah tercatat ' + String(st.pulang).slice(0, 5) + ')') : 'Presensi Pulang (Keluar Lab)';
+      }
+      if (st.datang && !st.pulang) tipeSel.value = 'Pulang';
+      else if (!st.datang) tipeSel.value = 'Datang';
+    }
+
+    if (lockEl) {
+      if (st.datang && st.pulang) {
+        lockEl.classList.remove('d-none');
+        lockEl.innerHTML = '<i class="fas fa-circle-check me-2"></i>Presensi <b>Datang (' + esc(st.datang) + ')</b> dan <b>Pulang (' + esc(st.pulang) + ')</b> Anda di <b>' + esc(loc.nama_lab) + '</b> hari ini sudah lengkap. Pilih lokasi lab lain jika berpindah ruang.';
+      } else {
+        lockEl.classList.add('d-none');
+      }
+    }
+    if (tipeInfo) {
+      if (st.datang && !st.pulang) tipeInfo.textContent = 'Presensi Datang sudah tercatat (' + st.datang + '). Silakan lakukan Presensi Pulang saat selesai.';
+      else if (!st.datang && !st.pulang) tipeInfo.textContent = 'Pilih Datang saat tiba di laboratorium, lalu Pulang sebelum meninggalkan lab.';
+      else tipeInfo.textContent = 'Presensi Datang & Pulang pada lokasi ini hari ini sudah lengkap.';
+    }
+
+    updateGpsDistanceUI();
+    win.checkPresensiEligibility();
+  };
+
+  function updateGpsDistanceUI() {
+    var loc = getSelectedPresensiLocation();
+    var statusEl = document.getElementById('presGpsStatus');
+    var distEl = document.getElementById('presGpsDistance');
+
+    if (!ModState.presGpsCoords) {
+      ModState.presDistanceM = null;
+      ModState.presInRange = false;
+      if (distEl) distEl.textContent = '-';
+      return;
+    }
+    if (!loc) {
+      ModState.presInRange = false;
+      if (distEl) distEl.textContent = '-';
+      return;
+    }
+
+    var rad = parseInt(loc.radius_m || 100, 10) || 100;
+    var dist = Math.round(haversineMeters(
+      ModState.presGpsCoords.lat, ModState.presGpsCoords.lng,
+      parseFloat(loc.latitude), parseFloat(loc.longitude)
+    ));
+    ModState.presDistanceM = dist;
+    ModState.presInRange = (dist <= rad);
+
+    if (statusEl) {
+      statusEl.innerHTML = ModState.presInRange
+        ? '<span class="pres-badge-ok"><i class="fas fa-check-circle me-1"></i>GPS Aktif · Dalam Jangkauan</span>'
+        : '<span class="pres-badge-warn"><i class="fas fa-triangle-exclamation me-1"></i>GPS Aktif · Di Luar Radius</span>';
+    }
+    if (distEl) {
+      distEl.innerHTML = '<span class="' + (ModState.presInRange ? 'text-success' : 'text-danger') + '">' + dist + ' meter</span>';
+    }
+  }
+
+  win.startPresensiGPS = function () {
+    var statusEl = document.getElementById('presGpsStatus');
+    var distEl = document.getElementById('presGpsDistance');
+    if (!navigator.geolocation) {
+      ModState.presGpsCoords = null;
+      ModState.presInRange = false;
+      if (statusEl) statusEl.innerHTML = '<span class="pres-badge-warn">Browser tidak mendukung GPS</span>';
+      if (distEl) distEl.textContent = '-';
+      win.checkPresensiEligibility();
+      return;
+    }
+    if (statusEl) statusEl.innerHTML = '<span class="text-primary"><i class="fas fa-spinner fa-spin me-1"></i>Mencari sinyal GPS...</span>';
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        ModState.presGpsCoords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: Math.round(pos.coords.accuracy || 0)
+        };
+        updateGpsDistanceUI();
+        win.checkPresensiEligibility();
+      },
+      function (err) {
+        ModState.presGpsCoords = null;
+        ModState.presInRange = false;
+        var msg = 'Gagal mendapatkan lokasi GPS';
+        if (err && err.code === 1) msg = 'Izin lokasi ditolak — aktifkan izin GPS browser';
+        else if (err && err.code === 2) msg = 'Sinyal GPS tidak tersedia';
+        else if (err && err.code === 3) msg = 'Waktu pencarian GPS habis — coba lagi';
+        if (statusEl) statusEl.innerHTML = '<span class="pres-badge-warn">' + esc(msg) + '</span>';
+        if (distEl) distEl.textContent = '-';
+        win.checkPresensiEligibility();
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
+  win.startPresensiCamera = function () {
+    var errEl = document.getElementById('presCamError');
+    var video = document.getElementById('presVideo');
+    var ph = document.getElementById('presCamPlaceholder');
+    var prev = document.getElementById('presPhotoPreview');
+    var btnStart = document.getElementById('btnPresStartCam');
+    var btnSnap = document.getElementById('btnPresSnap');
+    var btnRetake = document.getElementById('btnPresRetake');
+    if (errEl) errEl.classList.add('d-none');
+
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      if (errEl) {
+        errEl.textContent = 'Kamera tidak didukung oleh browser ini atau halaman belum menggunakan HTTPS.';
+        errEl.classList.remove('d-none');
+      }
+      return;
+    }
+
+    win.stopPresensiCamera();
+    ModState.presPhotoBase64 = '';
+    if (prev) prev.classList.add('d-none');
+    if (btnRetake) btnRetake.classList.add('d-none');
+
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
+      audio: false
+    }).catch(function () {
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }).then(function (stream) {
+      ModState.presCameraStream = stream;
+      if (video) {
+        video.srcObject = stream;
+        video.classList.remove('d-none');
+        video.play().catch(function () {});
+      }
+      if (ph) ph.classList.add('d-none');
+      if (btnStart) btnStart.classList.add('d-none');
+      if (btnSnap) btnSnap.classList.remove('d-none');
+      win.checkPresensiEligibility();
+    }).catch(function (err) {
+      if (errEl) {
+        errEl.textContent = 'Tidak dapat mengakses kamera: ' + (err && err.message ? err.message : 'Pastikan izin kamera diaktifkan di browser.');
+        errEl.classList.remove('d-none');
+      }
+    });
+  };
+
+  win.capturePresensiPhoto = function () {
+    var video = document.getElementById('presVideo');
+    var canvas = document.getElementById('presCanvas');
+    var prev = document.getElementById('presPhotoPreview');
+    var badge = document.getElementById('presPhotoBadge');
+    var btnSnap = document.getElementById('btnPresSnap');
+    var btnRetake = document.getElementById('btnPresRetake');
+    var btnStart = document.getElementById('btnPresStartCam');
+
+    if (!video || !canvas || !video.videoWidth) {
+      toast('Kamera belum siap, tunggu sebentar lalu coba ambil foto lagi.', 'warning');
+      return;
+    }
+    var maxW = 800;
+    var scale = Math.min(1, maxW / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+
+    ModState.presPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+    win.stopPresensiCamera();
+    if (prev) {
+      prev.src = ModState.presPhotoBase64;
+      prev.classList.remove('d-none');
+    }
+    if (btnSnap) btnSnap.classList.add('d-none');
+    if (btnStart) btnStart.classList.add('d-none');
+    if (btnRetake) btnRetake.classList.remove('d-none');
+    if (badge) {
+      badge.className = 'badge bg-success-subtle text-success rounded-pill';
+      badge.innerHTML = '<i class="fas fa-check me-1"></i>Foto Siap';
+    }
+    win.checkPresensiEligibility();
+  };
+
+  win.retakePresensiPhoto = function () {
+    ModState.presPhotoBase64 = '';
+    var badge = document.getElementById('presPhotoBadge');
+    if (badge) {
+      badge.className = 'badge bg-primary-subtle text-primary rounded-pill';
+      badge.textContent = 'Belum Diambil';
+    }
+    win.startPresensiCamera();
+  };
+
+  win.checkPresensiEligibility = function () {
+    var btn = document.getElementById('btnPresSubmit');
+    var warn = document.getElementById('presSubmitWarn');
+    var loc = getSelectedPresensiLocation();
+    var tipeSel = document.getElementById('presTipeSelect');
+    var tipe = tipeSel ? tipeSel.value : 'Datang';
+    var todayMap = (ModState.presensiData && ModState.presensiData.todayStatusByLab) || {};
+    var st = loc ? (todayMap[loc.id] || { datang: null, pulang: null }) : { datang: null, pulang: null };
+    var alreadyDone = (tipe === 'Pulang') ? !!st.pulang : !!st.datang;
+
+    var reasons = [];
+    if (!loc) reasons.push('Belum ada titik lokasi laboratorium yang dipilih.');
+    if (alreadyDone) reasons.push('Presensi ' + tipe + ' untuk lokasi ini hari ini sudah tercatat.');
+    if (!ModState.presPhotoBase64) reasons.push('Foto kamera langsung belum diambil.');
+    if (!ModState.presGpsCoords) reasons.push('Lokasi GPS perangkat belum terdeteksi.');
+    else if (!ModState.presInRange && loc) {
+      reasons.push('Jarak Anda (' + ModState.presDistanceM + ' m) melebihi batas izin (' + (loc.radius_m || 100) + ' m).');
+    }
+
+    var canSubmit = reasons.length === 0;
+    if (btn) btn.disabled = !canSubmit;
+    if (warn) {
+      if (canSubmit) {
+        warn.className = 'alert alert-success small py-2 mb-3';
+        warn.innerHTML = '<i class="fas fa-circle-check me-1"></i>Verifikasi foto kamera dan radius GPS valid. Anda siap mengirim presensi <b>' + esc(tipe) + '</b>.';
+      } else {
+        warn.className = 'alert alert-warning small py-2 mb-3';
+        warn.innerHTML = '<i class="fas fa-circle-info me-1"></i>' + esc(reasons.join(' '));
+      }
+    }
+  };
+
+  win.submitPresensiUI = function () {
+    var loc = getSelectedPresensiLocation();
+    var tipe = (document.getElementById('presTipeSelect') || {}).value || 'Datang';
+    var catatan = ((document.getElementById('presCatatan') || {}).value || '').trim();
+    if (!loc || !ModState.presPhotoBase64 || !ModState.presGpsCoords || !ModState.presInRange) {
+      win.checkPresensiEligibility();
+      return;
+    }
+    var btn = document.getElementById('btnPresSubmit');
+    var oldHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Mengunggah foto &amp; mencatat presensi...';
+    }
+
+    M('presensi.submit', {
+      lokasi_id: loc.id,
+      tipe: tipe,
+      latitude: ModState.presGpsCoords.lat,
+      longitude: ModState.presGpsCoords.lng,
+      catatan: catatan,
+      fotoBase64: ModState.presPhotoBase64
+    }, { sesudah: [['presensi.list', {}]] }).then(function (res) {
+      ModState.presPhotoBase64 = '';
+      var prev = document.getElementById('presPhotoPreview');
+      var ph = document.getElementById('presCamPlaceholder');
+      var btnStart = document.getElementById('btnPresStartCam');
+      var btnRetake = document.getElementById('btnPresRetake');
+      var badge = document.getElementById('presPhotoBadge');
+      var catEl = document.getElementById('presCatatan');
+      if (prev) { prev.src = ''; prev.classList.add('d-none'); }
+      if (ph) ph.classList.remove('d-none');
+      if (btnStart) btnStart.classList.remove('d-none');
+      if (btnRetake) btnRetake.classList.add('d-none');
+      if (badge) { badge.className = 'badge bg-primary-subtle text-primary rounded-pill'; badge.textContent = 'Belum Diambil'; }
+      if (catEl) catEl.value = '';
+
+      Swal.fire('Presensi Berhasil!', res.message || 'Kehadiran kunjungan laboratorium telah dicatat.', 'success');
+      win.loadPresensiPage(true);
+      win.switchPresensiTab('dash');
+    }).catch(function (err) {
+      Swal.fire('Presensi Gagal', err.message || 'Gagal mencatat presensi.', 'error');
+    }).finally(function () {
+      if (btn) btn.innerHTML = oldHtml;
+      win.checkPresensiEligibility();
+    });
+  };
+
+  // --- RIWAYAT PRESENSI, FILTER PERIODE & CETAK LAPORAN PDF ---
+
+  win.togglePresensiFilterPeriode = function () {
+    var mode = (document.getElementById('presFilterPeriode') || {}).value || 'bulanan';
+    var dw = document.getElementById('presFilterDateWrap');
+    var mw = document.getElementById('presFilterMonthWrap');
+    if (dw) dw.classList.toggle('d-none', mode !== 'harian');
+    if (mw) mw.classList.toggle('d-none', mode !== 'bulanan');
+  };
+
+  win.resetPresensiFilters = function () {
+    var data = ModState.presensiData || {};
+    var pSel = document.getElementById('presFilterPeriode');
+    var dInp = document.getElementById('presFilterDate');
+    var mInp = document.getElementById('presFilterMonth');
+    var lSel = document.getElementById('presFilterLab');
+    var sInp = document.getElementById('presSearchRiwayat');
+    if (pSel) pSel.value = 'bulanan';
+    if (dInp) dInp.value = data.today || new Date().toISOString().slice(0, 10);
+    if (mInp) mInp.value = data.currentMonth || new Date().toISOString().slice(0, 7);
+    if (lSel) lSel.value = '';
+    if (sInp) sInp.value = '';
+    win.togglePresensiFilterPeriode();
+    win.renderPresensiHistoryTable(true);
+  };
+
+  function getFilteredGroupedPresensi() {
+    var rows = (ModState.presensiData && ModState.presensiData.records) || [];
+    var mode = (document.getElementById('presFilterPeriode') || {}).value || 'bulanan';
+    var fDate = (document.getElementById('presFilterDate') || {}).value || '';
+    var fMonth = (document.getElementById('presFilterMonth') || {}).value || '';
+    var fLab = (document.getElementById('presFilterLab') || {}).value || '';
+    var q = String((document.getElementById('presSearchRiwayat') || {}).value || '').toLowerCase().trim();
+
+    var filteredRaw = rows.filter(function (r) {
+      var tgl = String(r.tanggal || '').slice(0, 10);
+      if (mode === 'harian' && fDate && tgl !== fDate) return false;
+      if (mode === 'bulanan' && fMonth && tgl.slice(0, 7) !== fMonth) return false;
+      if (fLab && String(r.nama_lab || '') !== fLab) return false;
+      if (q) {
+        var hay = [r.tanggal, r.username, r.nama, r.role, r.nama_lab, r.tipe, r.catatan].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    // Kelompokkan per Tanggal × Username × Laboratorium agar Jam Datang & Jam Pulang tampil rapi sejajar
+    var map = {};
+    var order = [];
+    filteredRaw.forEach(function (r) {
+      var key = String(r.tanggal || '').slice(0, 10) + '|' + String(r.username || '').toLowerCase() + '|' + String(r.nama_lab || '');
+      if (!map[key]) {
+        map[key] = {
+          tanggal: String(r.tanggal || '').slice(0, 10),
+          username: r.username || '-',
+          nama: r.nama || r.username || '-',
+          role: r.role || 'Mahasiswa',
+          nama_lab: r.nama_lab || '-',
+          datang: null,
+          pulang: null,
+          catatanList: []
+        };
+        order.push(key);
+      }
+      if (String(r.tipe || '').toLowerCase() === 'pulang') map[key].pulang = r;
+      else map[key].datang = r;
+      if (r.catatan && map[key].catatanList.indexOf(r.catatan) === -1) {
+        map[key].catatanList.push(r.catatan);
+      }
+    });
+
+    var grouped = order.map(function (k) { return map[k]; }).sort(function (a, b) {
+      return String(b.tanggal).localeCompare(String(a.tanggal));
+    });
+
+    var perLab = {};
+    grouped.forEach(function (g) {
+      perLab[g.nama_lab] = (perLab[g.nama_lab] || 0) + 1;
+    });
+
+    var periodLabel = mode === 'harian' ? ('Harian (' + (fDate || '-') + ')')
+      : (mode === 'bulanan' ? ('Bulanan (' + (fMonth || '-') + ')') : 'Semua Waktu');
+
+    return {
+      grouped: grouped,
+      raw: filteredRaw,
+      perLab: perLab,
+      periodLabel: periodLabel,
+      filterLab: fLab
+    };
+  }
+
+  function renderPresensiSlotCell(rec, colorClass) {
+    if (!rec) return '<span class="text-muted small">-</span>';
+    var links = [];
+    if (rec.foto_url) links.push('<a href="' + esc(rec.foto_url) + '" target="_blank" rel="noopener" class="badge bg-primary-subtle text-primary text-decoration-none"><i class="fas fa-image me-1"></i>Foto</a>');
+    if (rec.maps_url) links.push('<a href="' + esc(rec.maps_url) + '" target="_blank" rel="noopener" class="badge bg-secondary-subtle text-secondary text-decoration-none"><i class="fas fa-map-pin me-1"></i>' + esc(rec.jarak_m != null ? rec.jarak_m + 'm' : 'Maps') + '</a>');
+    return '<div class="fw-bold ' + colorClass + '">' + esc(String(rec.waktu || '-').slice(0, 8)) + '</div>' +
+      (links.length ? '<div class="d-flex flex-wrap gap-1 mt-1">' + links.join('') + '</div>' : '');
+  }
+
+  win.renderPresensiHistoryTable = function (resetPage) {
+    var tbody = document.getElementById('tblPresensiRiwayat');
+    if (!tbody) return;
+    var res = getFilteredGroupedPresensi();
+
+    var strip = document.getElementById('presHistorySummaryStrip');
+    if (strip) {
+      var labPills = Object.keys(res.perLab).map(function (ln) {
+        return '<span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">' + esc(ln) + ': <b>' + res.perLab[ln] + ' kunjungan</b></span>';
+      }).join(' ');
+      strip.innerHTML =
+        '<div class="d-flex flex-wrap align-items-center gap-2 p-2 px-3 rounded-4 border bg-body-tertiary">' +
+          '<span class="badge bg-dark-subtle text-body rounded-pill px-3 py-2"><i class="fas fa-calendar me-1"></i>' + esc(res.periodLabel) + '</span>' +
+          '<span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">Total Kunjungan: <b>' + res.grouped.length + '</b></span>' +
+          labPills +
+        '</div>';
+    }
+
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_presensi', res.grouped, {
+      defaultSize: 10, containerId: 'pagerPresensi', unit: 'kunjungan',
+      resetPage: !!resetPage, renderFn: function () { win.renderPresensiHistoryTable(false); }
+    }) : { items: res.grouped };
+
+    tbody.innerHTML = pg.items.length ? pg.items.map(function (g) {
+      return '<tr>' +
+        '<td class="fw-semibold small text-nowrap">' + esc(g.tanggal) + '</td>' +
+        '<td><div class="fw-bold small">' + esc(g.nama) + '</div><div class="small text-muted"><code>' + esc(g.username) + '</code> · ' + esc(g.role) + '</div></td>' +
+        '<td class="small fw-semibold">' + esc(g.nama_lab) + '</td>' +
+        '<td>' + renderPresensiSlotCell(g.datang, 'text-success') + '</td>' +
+        '<td>' + renderPresensiSlotCell(g.pulang, 'text-primary') + '</td>' +
+        '<td class="small text-muted">' + esc(g.catatanList.join('; ') || '-') + '</td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada data presensi kunjungan pada filter periode ini.</td></tr>';
+  };
+
+  win.exportPresensiPdfUI = function () {
+    var res = getFilteredGroupedPresensi();
+    if (!res.grouped.length) {
+      toast('Tidak ada data presensi untuk dicetak pada filter ini.', 'warning');
+      return;
+    }
+    var st = win.SilabState || {};
+    var usr = st.user || {};
+    var isAdminScope = !!(ModState.presensiData && ModState.presensiData.isAdminScope);
+
+    var labSummaryTxt = Object.keys(res.perLab).map(function (ln) {
+      return ln + ' (' + res.perLab[ln] + ' kunjungan)';
+    }).join(', ');
+
+    var headers = ['No.', 'Tanggal', 'NIM / Username', 'Nama Pengunjung', 'Laboratorium', 'Datang', 'Pulang', 'Catatan'];
+    var bodyRows = res.grouped.map(function (g, i) {
+      var dStr = g.datang ? (String(g.datang.waktu || '-').slice(0, 8) + (g.datang.jarak_m != null ? ' (' + g.datang.jarak_m + 'm)' : '')) : '-';
+      var pStr = g.pulang ? (String(g.pulang.waktu || '-').slice(0, 8) + (g.pulang.jarak_m != null ? ' (' + g.pulang.jarak_m + 'm)' : '')) : '-';
+      return [
+        String(i + 1), g.tanggal, g.username, g.nama, g.nama_lab, dStr, pStr, g.catatanList.join('; ') || '-'
+      ];
+    });
+
+    var metaLines = [
+      'Periode Laporan    : ' + res.periodLabel + (res.filterLab ? (' — Filter Lab: ' + res.filterLab) : ''),
+      isAdminScope
+        ? 'Cakupan Data       : Seluruh Kunjungan Mahasiswa & Sivitas Laboratorium'
+        : ('Nama / Identitas   : ' + (usr.fullname || usr.username || '-') + ' (' + (usr.username || '-') + ' · ' + (usr.role || 'Mahasiswa') + ')'),
+      'Total Kunjungan    : ' + res.grouped.length + ' sesi kunjungan' + (labSummaryTxt ? (' | Rincian: ' + labSummaryTxt) : ''),
+      'Tanggal Cetak      : ' + formatTglIndoClient(new Date())
+    ];
+
+    generateFormalKopPdf({
+      judul: isAdminScope
+        ? 'LAPORAN PRESENSI & KUNJUNGAN MAHASISWA LABORATORIUM'
+        : 'LAPORAN RIWAYAT PRESENSI KUNJUNGAN LABORATORIUM',
+      orient: 'landscape',
+      metaLines: metaLines,
+      intro: 'Berikut disampaikan rekapitulasi presensi kehadiran kunjungan laboratorium terverifikasi koordinat GPS dan foto kamera langsung pada ' + ((st.settings && st.settings.judul) || 'Laboratorium Prodi IPII UIN Antasari') + ':',
+      headers: headers,
+      bodyRows: bodyRows,
+      fileBase: 'SILabIPII_Presensi_Lab_' + new Date().toISOString().slice(0, 10)
+    });
+  };
+
+  // --- ADMIN PENGATURAN TITIK LOKASI GPS PRESENSI (v2.3.0) ---
+
+  win.loadLokasiPresensiAdmin = function (force) {
+    Q('presensi.locations', {}, { paksa: !!force }).then(function (rows) {
+      ModState.presensiAdminLocs = rows || [];
+      renderLokasiPresensiAdminTable(false);
+    }).catch(function (err) { toast(err.message, 'error'); });
+
+    // Isi datalist saran nama laboratorium dari tabel Laboratorium
+    var dl = document.getElementById('labNameSuggestions');
+    if (dl) {
+      Q('data.list', { sheet: 'Laboratorium' }, { paksa: false }).then(function (labs) {
+        dl.innerHTML = (labs || []).map(function (l) {
+          return '<option value="' + esc(l.nama) + '"></option>';
+        }).join('');
+      }).catch(function () {});
+    }
+  };
+
+  function renderLokasiPresensiAdminTable(resetPage) {
+    var tbody = document.getElementById('tblLokasiPresensi');
+    if (!tbody) return;
+    var rows = ModState.presensiAdminLocs || [];
+    var pg = win.SilabPager ? win.SilabPager.slice('mod_loc_pres', rows, {
+      defaultSize: 10, containerId: 'pagerLokasiPresensi', unit: 'titik',
+      resetPage: !!resetPage, renderFn: function () { renderLokasiPresensiAdminTable(false); }
+    }) : { items: rows };
+
+    tbody.innerHTML = pg.items.length ? pg.items.map(function (l) {
+      var aktif = String(l.aktif || 'YA').toUpperCase() !== 'TIDAK';
+      var mapUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(l.latitude + ',' + l.longitude);
+      return '<tr>' +
+        '<td><div class="fw-bold small">' + esc(l.nama_lab) + '</div><div class="small text-muted">' + esc(l.keterangan || '-') + '</div></td>' +
+        '<td class="small font-monospace"><a href="' + mapUrl + '" target="_blank" rel="noopener" class="text-decoration-none">' + Number(l.latitude).toFixed(6) + ', ' + Number(l.longitude).toFixed(6) + ' <i class="fas fa-arrow-up-right-from-square ms-1"></i></a></td>' +
+        '<td class="small fw-semibold">' + esc(l.radius_m || 100) + ' m</td>' +
+        '<td><span class="badge ' + (aktif ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary') + ' rounded-pill">' + (aktif ? 'Aktif' : 'Nonaktif') + '</span></td>' +
+        '<td class="text-nowrap">' +
+          '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 me-1" onclick="editLokasiPresensiUI(\'' + esc(l.id) + '\')"><i class="fas fa-pen"></i></button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger rounded-pill py-0 px-2" onclick="deleteLokasiPresensiUI(\'' + esc(l.id) + '\')"><i class="fas fa-trash"></i></button>' +
+        '</td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="5" class="text-center text-muted py-4">Belum ada titik koordinat GPS laboratorium. Tambahkan melalui form di samping.</td></tr>';
+  }
+
+  win.editLokasiPresensiUI = function (id) {
+    var l = (ModState.presensiAdminLocs || []).find(function (x) { return String(x.id) === String(id); });
+    if (!l) return;
+    document.getElementById('locPresId').value = l.id || '';
+    document.getElementById('locPresNama').value = l.nama_lab || '';
+    document.getElementById('locPresLat').value = l.latitude || '';
+    document.getElementById('locPresLng').value = l.longitude || '';
+    document.getElementById('locPresRadius').value = l.radius_m || 100;
+    document.getElementById('locPresAktif').value = String(l.aktif || 'YA').toUpperCase() === 'TIDAK' ? 'TIDAK' : 'YA';
+    document.getElementById('locPresKet').value = l.keterangan || '';
+    toast('Mode edit titik GPS: ' + l.nama_lab, 'info');
+  };
+
+  win.resetLokasiPresensiForm = function () {
+    var f = document.getElementById('formLokasiPresensi');
+    if (f) f.reset();
+    var idEl = document.getElementById('locPresId'); if (idEl) idEl.value = '';
+    var rEl = document.getElementById('locPresRadius'); if (rEl) rEl.value = '100';
+    var aEl = document.getElementById('locPresAktif'); if (aEl) aEl.value = 'YA';
+  };
+
+  win.getCurrentGpsForAdmin = function () {
+    if (!navigator.geolocation) {
+      toast('Perangkat/browser ini tidak mendukung Geolocation GPS.', 'warning');
+      return;
+    }
+    toast('Mengambil koordinat GPS perangkat saat ini...', 'info');
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        var latEl = document.getElementById('locPresLat');
+        var lngEl = document.getElementById('locPresLng');
+        if (latEl) latEl.value = pos.coords.latitude.toFixed(6);
+        if (lngEl) lngEl.value = pos.coords.longitude.toFixed(6);
+        toast('Koordinat GPS terisi otomatis (akurasi ±' + Math.round(pos.coords.accuracy || 0) + ' m)!', 'success');
+      },
+      function (err) {
+        Swal.fire('Gagal Ambil GPS', (err && err.message) || 'Pastikan izin lokasi browser aktif.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
+  win.saveLokasiPresensiUI = function () {
+    var payload = {
+      id: (document.getElementById('locPresId') || {}).value || '',
+      nama_lab: ((document.getElementById('locPresNama') || {}).value || '').trim(),
+      latitude: (document.getElementById('locPresLat') || {}).value,
+      longitude: (document.getElementById('locPresLng') || {}).value,
+      radius_m: (document.getElementById('locPresRadius') || {}).value || 100,
+      aktif: (document.getElementById('locPresAktif') || {}).value || 'YA',
+      keterangan: ((document.getElementById('locPresKet') || {}).value || '').trim()
+    };
+    M('presensi.saveLocation', payload, { sesudah: [['presensi.locations', {}]] }).then(function (res) {
+      toast(res.message || 'Titik lokasi presensi disimpan!');
+      win.resetLokasiPresensiForm();
+      win.loadLokasiPresensiAdmin(true);
+    }).catch(function (err) { Swal.fire('Gagal Menyimpan', err.message, 'error'); });
+  };
+
+  win.deleteLokasiPresensiUI = function (id) {
+    Swal.fire({
+      title: 'Hapus Titik Lokasi GPS?',
+      text: 'Riwayat presensi lama tetap tersimpan aman di database.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Hapus',
+      cancelButtonText: 'Batal'
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      M('presensi.deleteLocation', { id: id }).then(function (res) {
+        toast(res.message || 'Titik lokasi dihapus.');
+        win.loadLokasiPresensiAdmin(true);
+      }).catch(function (err) { Swal.fire('Gagal', err.message, 'error'); });
+    });
   };
 })(window);

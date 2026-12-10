@@ -1,11 +1,11 @@
-<!-- SILabIPII v2.0.0 — Full-Stack Turbo SPA Frontend (Google Sites / Vercel / GitHub Pages Ready) -->
+<!-- SILabIPII v2.3.0 — Full-Stack Turbo SPA Frontend (Google Sites / Vercel / GitHub Pages Ready) -->
 <!DOCTYPE html>
 <html lang="id" data-bs-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#6c5ce7" />
-    <title>SILABIPII v2.0.0 - Sistem Informasi Laboratorium Prodi IPII UIN Antasari</title>
+    <title>SILABIPII v2.3.0 - Sistem Informasi Laboratorium Prodi IPII UIN Antasari</title>
     <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236c5ce7'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800' font-size='26'%3EIP%3C/text%3E%3C/svg%3E" />
     <link rel="manifest" href="manifest.json" />
 
@@ -16,7 +16,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="css/style.css?v=2.0.0" />
+    <link rel="stylesheet" href="css/style.css?v=2.3.0" />
   </head>
   <body>
     <!-- Top Progress Bar & Delayed Full Loader -->
@@ -69,7 +69,7 @@
         <div id="verifyLandingResult" class="mt-3"></div>
         <footer class="silab-footer silab-footer-verify">
           &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
-          <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0</button>
+          <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.3.0</button>
         </footer>
       </div>
     </section>
@@ -287,7 +287,7 @@
               </div>
               <!-- Pemicu tersembunyi jalur login darurat: klik 5x cepat atau Ctrl+Shift+Alt+L -->
               <span class="version-secret-badge" id="secretVersionBadge" title="Versi Aplikasi">
-                v2.2.0
+                v2.3.0
               </span>
             </div>
 
@@ -345,7 +345,7 @@
       </div>
       <footer class="silab-footer silab-footer-front">
         &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
-        <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0 · Info Pembaruan</button>
+        <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.3.0 · Info Pembaruan</button>
       </footer>
     </section>
 
@@ -364,7 +364,7 @@
             </div>
             <div>
               <div class="sidebar-brand-title" id="sidebarBrandText">SILABIPII</div>
-              <div class="sidebar-brand-sub">UIN ANTASARI · v2.2.0</div>
+              <div class="sidebar-brand-sub">UIN ANTASARI · v2.3.0</div>
             </div>
           </a>
 
@@ -372,6 +372,9 @@
             <div class="sidebar-group-title">Menu Utama</div>
             <a href="javascript:void(0)" class="nav-item-custom active" data-page="dashboard" onclick="showPage('dashboard', this)">
               <i class="fas fa-house"></i> Beranda
+            </a>
+            <a href="javascript:void(0)" class="nav-item-custom" data-page="presensi" onclick="showPage('presensi', this)">
+              <i class="fas fa-fingerprint"></i> Presensi Lab
             </a>
             <a href="javascript:void(0)" class="nav-item-custom" data-page="jadwal" onclick="showPage('jadwal', this)">
               <i class="fas fa-calendar-days"></i> Jadwal Lab
@@ -527,6 +530,7 @@
                   <h2>Halo, <span id="dashName">Sivitas Akademika IPII</span></h2>
                   <p id="heroSubText">Selamat datang di Sistem Informasi, Peminjaman &amp; E-Sertifikat Laboratorium Prodi IPII UIN Antasari.</p>
                   <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('presensi')"><i class="fas fa-fingerprint"></i> Presensi Lab</a>
                     <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('jadwal')"><i class="fas fa-calendar-alt"></i> Lihat Kalender Lab</a>
                     <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('esertifikat')"><i class="fas fa-award"></i> Modul E-Sertifikat</a>
                     <a href="javascript:void(0)" class="btn-hero-learn" onclick="showPage('pinjamlab')"><i class="fas fa-calendar-plus"></i> Ajukan Peminjaman</a>
@@ -662,6 +666,278 @@
               </div>
             </div>
 
+            <!-- PAGE: PRESENSI KUNJUNGAN LABORATORIUM (GPS + FOTO KAMERA LANGSUNG — v2.3.0) -->
+            <div id="page-presensi" class="app-page d-none">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <h4 class="fw-bold mb-0"><i class="fas fa-fingerprint text-primary me-2"></i>Presensi Kunjungan Laboratorium</h4>
+                  <small class="text-muted" id="presPageSubtitle">Catat kehadiran kunjungan laboratorium berbasis verifikasi GPS dan foto kamera langsung.</small>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="loadPresensiPage(true)">
+                    <i class="fas fa-sync-alt me-1"></i> Refresh Data
+                  </button>
+                  <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 admin-only d-none" onclick="openLokasiPresensiFromPresensi()">
+                    <i class="fas fa-location-dot me-1"></i> Kelola Titik GPS Lab
+                  </button>
+                </div>
+              </div>
+
+              <ul class="nav nav-pills mb-3 gap-2" id="presensiTabs" role="tablist">
+                <li class="nav-item">
+                  <button class="nav-link active rounded-pill px-4" id="btnTabPresDash" data-bs-toggle="pill" data-bs-target="#tab-pres-dash" type="button" onclick="stopPresensiCamera()">
+                    <i class="fas fa-chart-simple me-1"></i> Dashboard Presensi
+                  </button>
+                </li>
+                <li class="nav-item">
+                  <button class="nav-link rounded-pill px-4" id="btnTabPresMulai" data-bs-toggle="pill" data-bs-target="#tab-pres-mulai" type="button" onclick="onOpenPresensiMulaiTab()">
+                    <i class="fas fa-camera me-1"></i> Mulai Presensi
+                  </button>
+                </li>
+                <li class="nav-item">
+                  <button class="nav-link rounded-pill px-4" id="btnTabPresRiwayat" data-bs-toggle="pill" data-bs-target="#tab-pres-riwayat" type="button" onclick="stopPresensiCamera(); renderPresensiHistoryTable(false);">
+                    <i class="fas fa-clock-rotate-left me-1"></i> <span id="presRiwayatTabLabel">Riwayat &amp; Laporan</span>
+                  </button>
+                </li>
+              </ul>
+
+              <div class="tab-content">
+                <!-- Sub-Tab 1: Dashboard Presensi (Waktu Live + Total Kunjungan per Lab A / Lab B) -->
+                <div class="tab-pane fade show active" id="tab-pres-dash">
+                  <div class="pres-clock-card mb-4">
+                    <div class="row align-items-center g-3">
+                      <div class="col-md-7">
+                        <div class="small text-uppercase fw-semibold opacity-75 mb-1"><i class="fas fa-clock me-1"></i> Waktu Layanan Laboratorium (WITA)</div>
+                        <div class="pres-clock-time" id="presLiveClock">--:--:--</div>
+                        <div class="small opacity-90" id="presLiveDate">Memuat tanggal...</div>
+                      </div>
+                      <div class="col-md-5 text-md-end">
+                        <button type="button" class="btn btn-light rounded-pill px-4 fw-bold text-primary shadow-sm" onclick="switchPresensiTab('mulai')">
+                          <i class="fas fa-camera me-2"></i>Mulai Presensi Sekarang
+                        </button>
+                        <div class="small opacity-75 mt-2" id="presTodayQuickHint">Siap mencatat kehadiran kunjungan hari ini.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Ringkasan Statistik Kehadiran -->
+                  <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3">
+                      <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(108, 92, 231, 0.14); color: var(--primary);"><i class="fas fa-calendar-check"></i></div>
+                        <div class="text-muted small fw-bold">Kunjungan Bulan Ini</div>
+                        <h3 class="mb-0 fw-bold" id="presStatBulan">0</h3>
+                      </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.14); color: #10b981;"><i class="fas fa-right-to-bracket"></i></div>
+                        <div class="text-muted small fw-bold">Total Presensi Datang</div>
+                        <h3 class="mb-0 fw-bold" id="presStatDatang">0</h3>
+                      </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(59, 130, 246, 0.14); color: #3b82f6;"><i class="fas fa-right-from-bracket"></i></div>
+                        <div class="text-muted small fw-bold">Total Presensi Pulang</div>
+                        <h3 class="mb-0 fw-bold" id="presStatPulang">0</h3>
+                      </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                      <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(245, 158, 11, 0.14); color: #d97706;"><i class="fas fa-building-user"></i></div>
+                        <div class="text-muted small fw-bold">Total Kunjungan Lab</div>
+                        <h3 class="mb-0 fw-bold" id="presStatTotal">0</h3>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Rekap Kunjungan per Laboratorium (Lab A, Lab B, dst.) -->
+                  <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                      <div>
+                        <h6 class="fw-bold mb-0"><i class="fas fa-door-open text-primary me-2"></i>Rekap Kunjungan per Laboratorium</h6>
+                        <small class="text-muted" id="presPerLabSub">Total kunjungan Anda ke masing-masing ruang laboratorium terdaftar.</small>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="switchPresensiTab('riwayat')">
+                        <i class="fas fa-list me-1"></i> Lihat Riwayat Lengkap
+                      </button>
+                    </div>
+                    <div class="row g-3" id="presLabSummaryGrid">
+                      <div class="col-12 text-center text-muted small py-3">Memuat rekap kunjungan laboratorium...</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-Tab 2: Mulai Presensi (Wajib Kamera Langsung + Verifikasi GPS & Radius + Datang/Pulang) -->
+                <div class="tab-pane fade" id="tab-pres-mulai">
+                  <div id="presLockNotice" class="alert alert-success d-none mb-3"></div>
+                  <div class="row g-4">
+                    <!-- Kolom Kiri: Kamera Langsung (Wajib Foto) -->
+                    <div class="col-lg-6">
+                      <div class="card p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                          <h6 class="fw-bold mb-0"><i class="fas fa-camera text-primary me-2"></i>1. Ambil Foto Kamera Langsung <span class="text-danger">*</span></h6>
+                          <span class="badge bg-primary-subtle text-primary rounded-pill" id="presPhotoBadge">Belum Diambil</span>
+                        </div>
+                        <p class="small text-muted mb-3">Wajib mengambil foto langsung melalui kamera perangkat (tidak mendukung unggah dari galeri).</p>
+
+                        <div class="pres-camera-box mb-3">
+                          <video id="presVideo" autoplay playsinline muted class="d-none"></video>
+                          <img id="presPhotoPreview" class="d-none" alt="Hasil Foto Presensi" />
+                          <canvas id="presCanvas" class="d-none"></canvas>
+                          <div id="presCamPlaceholder" class="text-center p-4 text-muted">
+                            <i class="fas fa-camera fa-3x opacity-25 mb-2"></i>
+                            <div class="small fw-semibold">Kamera belum aktif</div>
+                            <div class="small">Klik tombol <b>Buka Kamera</b> di bawah ini</div>
+                          </div>
+                        </div>
+
+                        <div id="presCamError" class="alert alert-danger small py-2 d-none mb-3"></div>
+
+                        <div class="d-flex flex-wrap gap-2 justify-content-center">
+                          <button type="button" class="btn btn-uin btn-sm px-4" id="btnPresStartCam" onclick="startPresensiCamera()">
+                            <i class="fas fa-video me-1"></i> Buka Kamera
+                          </button>
+                          <button type="button" class="btn btn-success btn-sm rounded-pill px-4 d-none" id="btnPresSnap" onclick="capturePresensiPhoto()">
+                            <i class="fas fa-camera-retro me-1"></i> Ambil Foto
+                          </button>
+                          <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-4 d-none" id="btnPresRetake" onclick="retakePresensiPhoto()">
+                            <i class="fas fa-rotate-right me-1"></i> Ambil Ulang
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Kolom Kanan: Titik Presensi, Status GPS, Jarak, Batas Radius & Tipe Presensi -->
+                    <div class="col-lg-6">
+                      <div class="card p-4 h-100">
+                        <h6 class="fw-bold mb-3"><i class="fas fa-location-crosshairs text-primary me-2"></i>2. Validasi Titik Lokasi GPS &amp; Kirim Presensi</h6>
+
+                        <div class="mb-3">
+                          <label class="form-label small fw-semibold">Titik Presensi (Ruang Laboratorium) *</label>
+                          <select id="presLokasiSelect" class="form-select" onchange="onChangePresensiLokasi()"></select>
+                          <div class="form-text" id="presTargetCoords">Memuat titik koordinat laboratorium...</div>
+                        </div>
+
+                        <div class="pres-gps-box mb-3">
+                          <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-bold"><i class="fas fa-satellite-dish text-primary me-1"></i>Status Verifikasi GPS</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="startPresensiGPS()">
+                              <i class="fas fa-crosshairs me-1"></i> Cek Ulang GPS
+                            </button>
+                          </div>
+                          <div class="row g-2 small">
+                            <div class="col-12 d-flex justify-content-between border-bottom pb-1">
+                              <span class="text-muted">Status GPS</span>
+                              <span class="fw-bold" id="presGpsStatus">Menunggu lokasi GPS...</span>
+                            </div>
+                            <div class="col-12 d-flex justify-content-between border-bottom pb-1">
+                              <span class="text-muted">Jarak ke Lokasi</span>
+                              <span class="fw-bold" id="presGpsDistance">-</span>
+                            </div>
+                            <div class="col-12 d-flex justify-content-between">
+                              <span class="text-muted">Batas Jarak Diizinkan</span>
+                              <span class="fw-bold text-primary" id="presGpsRadius">-</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="mb-3">
+                          <label class="form-label small fw-semibold">Tipe Presensi *</label>
+                          <select id="presTipeSelect" class="form-select" onchange="checkPresensiEligibility()">
+                            <option value="Datang">Presensi Datang (Masuk Lab)</option>
+                            <option value="Pulang">Presensi Pulang (Keluar Lab)</option>
+                          </select>
+                          <div class="form-text" id="presTipeInfo">Pilih Datang saat masuk lab dan Pulang saat selesai berkunjung.</div>
+                        </div>
+
+                        <div class="mb-3">
+                          <label class="form-label small fw-semibold">Keperluan / Catatan Kunjungan (Opsional)</label>
+                          <input type="text" id="presCatatan" class="form-control" maxlength="200" placeholder="Misal: Praktikum Otomasi SLiMS / Mengerjakan tugas mata kuliah..." />
+                        </div>
+
+                        <div id="presSubmitWarn" class="alert alert-warning small py-2 mb-3">
+                          Ambil foto langsung dari kamera dan pastikan posisi Anda berada di dalam batas radius GPS yang diizinkan.
+                        </div>
+
+                        <button type="button" class="btn btn-uin w-100 py-2" id="btnPresSubmit" disabled onclick="submitPresensiUI()">
+                          <i class="fas fa-paper-plane me-2"></i>Kirim Presensi Sekarang
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sub-Tab 3: Riwayat & Laporan Presensi (Harian/Bulanan, Tanggal, Reset, Cetak PDF, Refresh) -->
+                <div class="tab-pane fade" id="tab-pres-riwayat">
+                  <div class="card p-3 mb-3">
+                    <div class="row g-2 align-items-end">
+                      <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">Periode</label>
+                        <select id="presFilterPeriode" class="form-select form-select-sm" onchange="togglePresensiFilterPeriode(); renderPresensiHistoryTable(true);">
+                          <option value="bulanan" selected>Bulanan</option>
+                          <option value="harian">Harian</option>
+                          <option value="semua">Semua Waktu</option>
+                        </select>
+                      </div>
+                      <div class="col-6 col-md-2 d-none" id="presFilterDateWrap">
+                        <label class="form-label small fw-semibold text-muted mb-1">Tanggal</label>
+                        <input type="date" id="presFilterDate" class="form-control form-control-sm" onchange="renderPresensiHistoryTable(true)" />
+                      </div>
+                      <div class="col-6 col-md-2" id="presFilterMonthWrap">
+                        <label class="form-label small fw-semibold text-muted mb-1">Bulan</label>
+                        <input type="month" id="presFilterMonth" class="form-control form-control-sm" onchange="renderPresensiHistoryTable(true)" />
+                      </div>
+                      <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Laboratorium</label>
+                        <select id="presFilterLab" class="form-select form-select-sm" onchange="renderPresensiHistoryTable(true)">
+                          <option value="">Semua Laboratorium</option>
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Cari Mahasiswa / Catatan</label>
+                        <input type="text" id="presSearchRiwayat" class="form-control form-control-sm" placeholder="Nama, NIM, lab, catatan..." onkeyup="renderPresensiHistoryTable(true)" />
+                      </div>
+                      <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="resetPresensiFilters()">
+                          <i class="fas fa-rotate-left me-1"></i> Reset Filter
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm rounded-pill px-3" onclick="exportPresensiPdfUI()">
+                          <i class="fas fa-file-pdf me-1"></i> Cetak / Unduh Laporan PDF
+                        </button>
+                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 ms-auto" onclick="loadPresensiPage(true)">
+                          <i class="fas fa-sync-alt me-1"></i> Refresh Sinkron Data
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Ringkasan Kunjungan Terfilter per Lab -->
+                  <div id="presHistorySummaryStrip" class="mb-3"></div>
+
+                  <div class="card p-3">
+                    <div class="table-responsive">
+                      <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                          <tr>
+                            <th>Tanggal</th>
+                            <th>Pengunjung (NIM / Nama)</th>
+                            <th>Laboratorium</th>
+                            <th>Jam Datang</th>
+                            <th>Jam Pulang</th>
+                            <th>Catatan</th>
+                          </tr>
+                        </thead>
+                        <tbody id="tblPresensiRiwayat"></tbody>
+                      </table>
+                    </div>
+                    <div id="pagerPresensi"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- PAGE: E-SERTIFIKAT (STUDIO ADMIN + E-SERTIFIKAT SAYA UNTUK DOSEN/MAHASISWA) -->
             <div id="page-esertifikat" class="app-page d-none">
               <!-- Admin Studio View -->
@@ -769,6 +1045,9 @@
                 <div class="d-flex flex-wrap gap-2">
                   <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="openBarcodePrintSelected()">
                     <i class="fas fa-barcode me-1"></i> Cetak Label &amp; Barcode Terpilih
+                  </button>
+                  <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 admin-only d-none" onclick="openModalInvImport()">
+                    <i class="fas fa-file-import me-1"></i> Impor CSV / Excel
                   </button>
                   <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalAlat()"><i class="fas fa-plus me-1"></i> Tambah Alat</button>
                   <button type="button" class="btn btn-uin btn-sm admin-only d-none" onclick="openModalKoleksi()"><i class="fas fa-plus me-1"></i> Tambah Koleksi</button>
@@ -894,6 +1173,9 @@
                       <option value="PeminjamanLab">Peminjaman Ruang Lab</option>
                       <option value="PeminjamanAlat">Peminjaman Alat Lab</option>
                       <option value="PeminjamanKoleksi">Peminjaman Koleksi</option>
+                      <option value="Inventaris">Rekap Total Inventaris Alat</option>
+                      <option value="InventarisKoleksi">Rekap Total Inventaris Koleksi</option>
+                      <option value="PresensiLab">Presensi &amp; Kunjungan Mahasiswa Lab</option>
                       <option value="PesertaSertifikat">Penerbitan E-Sertifikat</option>
                       <option value="KegiatanLab">Kegiatan Praktikum</option>
                     </select>
@@ -925,10 +1207,11 @@
 
               <!-- Pratinjau Tabel Data Terfilter -->
               <div class="card p-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                   <h6 class="fw-bold mb-0">Pratinjau Data Laporan (<span id="reportRowCount">0</span> baris)</h6>
                   <small class="text-muted" id="reportRangeLabel">-</small>
                 </div>
+                <div id="reportSummaryStrip" class="d-none mb-3"></div>
                 <div class="table-responsive">
                   <table class="table table-hover table-sm align-middle mb-0">
                     <thead class="table-light" id="reportTableHead"></thead>
@@ -1025,6 +1308,7 @@
 
               <ul class="nav nav-pills mb-3 gap-2" role="tablist">
                 <li class="nav-item"><button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-umum" type="button">Info Web &amp; Tema</button></li>
+                <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-lokasi-presensi" type="button" onclick="loadLokasiPresensiAdmin()"><i class="fas fa-location-dot me-1"></i>Lokasi Presensi</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-popup" type="button"><i class="fas fa-bullhorn me-1"></i>Pop-Up Pengumuman</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-kop" type="button" onclick="previewKopLaporan()">Kop Laporan PDF</button></li>
                 <li class="nav-item"><button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tab-set-klasifikasi" type="button" onclick="loadKlasifikasiUI()">Klasifikasi Nomor</button></li>
@@ -1110,9 +1394,82 @@
                     <div class="col-lg-4">
                       <div class="card p-4">
                         <h6 class="fw-bold mb-2"><i class="fas fa-database text-primary me-2"></i>Sinkronisasi Skema &amp; Cache</h6>
-                        <p class="text-muted small mb-3">Memastikan seluruh 22 tabel Google Sheets lengkap (termasuk Klasifikasi, Cover &amp; Kop Surat) dan membersihkan cache server.</p>
+                        <p class="text-muted small mb-3">Memastikan seluruh 23 tabel Google Sheets lengkap (termasuk Presensi Lab, Lokasi GPS, Klasifikasi, Cover &amp; Kop Surat) dan membersihkan cache server.</p>
                         <button type="button" class="btn btn-outline-primary rounded-pill mb-2" onclick="runSyncDbUI()"><i class="fas fa-sync-alt me-2"></i>Sinkronkan Skema &amp; Bersihkan Cache</button>
                         <button type="button" class="btn btn-outline-secondary rounded-pill" onclick="openApiConfigModal()"><i class="fas fa-link me-2"></i>Ubah URL API Server (Lokal)</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Tab Baru: Pengaturan Titik Lokasi GPS Presensi Laboratorium (v2.3.0) -->
+                <div class="tab-pane fade" id="tab-set-lokasi-presensi">
+                  <div class="row g-4">
+                    <div class="col-lg-5">
+                      <div class="card p-4">
+                        <h6 class="fw-bold mb-1"><i class="fas fa-location-dot text-primary me-2"></i>Tambah / Edit Titik Lokasi Presensi</h6>
+                        <p class="small text-muted mb-3">Tentukan koordinat GPS (Latitude &amp; Longitude) serta batas radius izin (meter) untuk setiap ruang laboratorium.</p>
+                        <form id="formLokasiPresensi" onsubmit="event.preventDefault(); saveLokasiPresensiUI(event); return false;">
+                          <input type="hidden" id="locPresId" />
+                          <div class="mb-2">
+                            <label class="form-label small fw-semibold">Nama Laboratorium / Titik Presensi *</label>
+                            <input type="text" class="form-control" id="locPresNama" list="labNameSuggestions" required placeholder="Misal: Lab Komputer IPII (Lab A)" />
+                            <datalist id="labNameSuggestions"></datalist>
+                          </div>
+                          <div class="mb-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill w-100" onclick="getCurrentGpsForAdmin()">
+                              <i class="fas fa-location-crosshairs me-1"></i> Ambil Koordinat GPS Perangkat Saat Ini
+                            </button>
+                          </div>
+                          <div class="row g-2 mb-2">
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Latitude *</label>
+                              <input type="number" step="0.000001" class="form-control font-monospace" id="locPresLat" required placeholder="-3.326700" />
+                            </div>
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Longitude *</label>
+                              <input type="number" step="0.000001" class="form-control font-monospace" id="locPresLng" required placeholder="114.618600" />
+                            </div>
+                          </div>
+                          <div class="row g-2 mb-2">
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Radius Diizinkan (meter) *</label>
+                              <input type="number" min="10" max="5000" class="form-control" id="locPresRadius" value="100" required />
+                            </div>
+                            <div class="col-6">
+                              <label class="form-label small fw-semibold">Status Titik</label>
+                              <select class="form-select" id="locPresAktif">
+                                <option value="YA">Aktif</option>
+                                <option value="TIDAK">Nonaktif</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label small fw-semibold">Keterangan Lokasi (Opsional)</label>
+                            <input type="text" class="form-control" id="locPresKet" placeholder="Misal: Gedung FUH Lantai 2 Ruang 204" />
+                          </div>
+                          <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-uin flex-grow-1"><i class="fas fa-save me-1"></i> Simpan Titik GPS</button>
+                            <button type="button" class="btn btn-light" onclick="resetLokasiPresensiForm()">Reset</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                    <div class="col-lg-7">
+                      <div class="card p-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                          <h6 class="fw-bold mb-0"><i class="fas fa-map-location-dot text-primary me-2"></i>Daftar Titik GPS Laboratorium</h6>
+                          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="loadLokasiPresensiAdmin(true)"><i class="fas fa-sync"></i></button>
+                        </div>
+                        <div class="table-responsive">
+                          <table class="table table-hover table-sm align-middle mb-0">
+                            <thead class="table-light">
+                              <tr><th>Nama Laboratorium</th><th>Koordinat GPS</th><th>Radius</th><th>Status</th><th>Aksi</th></tr>
+                            </thead>
+                            <tbody id="tblLokasiPresensi"></tbody>
+                          </table>
+                        </div>
+                        <div id="pagerLokasiPresensi"></div>
                       </div>
                     </div>
                   </div>
@@ -1348,7 +1705,7 @@
           </main>
           <footer class="silab-footer silab-footer-back">
             &copy; Copyright SILABIPII oleh <b>Muhammad Alfin Ramadhan, M.A.</b>
-            <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.2.0 · Info Pembaruan</button>
+            <button type="button" class="version-pill-link" onclick="openVersionChangelogModal()"><i class="fas fa-code-branch"></i> v2.3.0 · Info Pembaruan</button>
           </footer>
         </div>
       </div>
@@ -1702,6 +2059,46 @@
       </div>
     </div>
 
+    <!-- Modal Impor Massal Inventaris Alat & Koleksi CSV / Excel (v2.3.0) -->
+    <div class="modal fade" id="modalInvImport" tabindex="-1">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold"><i class="fas fa-file-import text-success me-2"></i>Impor Massal Inventaris (CSV / Excel)</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-2 align-items-end mb-3">
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold">Jenis Inventaris</label>
+                <select id="invImportKind" class="form-select form-select-sm" onchange="updateInvImportHelp()">
+                  <option value="alat">Inventaris Alat Laboratorium</option>
+                  <option value="koleksi">Inventaris Koleksi Pustaka</option>
+                </select>
+              </div>
+              <div class="col-md-7 d-flex flex-wrap gap-2 justify-content-md-end">
+                <button type="button" class="btn btn-sm btn-outline-success rounded-pill" onclick="downloadTemplateExcel('inv_alat')"><i class="fas fa-download me-1"></i>Template Alat (.xlsx)</button>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="downloadTemplateExcel('inv_koleksi')"><i class="fas fa-download me-1"></i>Template Koleksi (.xlsx)</button>
+              </div>
+            </div>
+            <div id="invImportColHint" class="small text-muted mb-3">
+              Kolom didukung (Alat): <code>kode_barang</code>, <code>nama_barang</code> (wajib), <code>kategori</code>, <code>jumlah</code>, <code>satuan</code>, <code>kondisi</code>, <code>lokasi_simpan</code>.
+            </div>
+            <input type="file" class="form-control mb-3" id="invImportFile" accept=".csv,.xlsx,.xls" onchange="previewInvImportFile(this)" />
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="invImportOverwrite" />
+              <label class="form-check-label small" for="invImportOverwrite">Perbarui data jika kode barang/koleksi atau nama/judul sudah ada di database</label>
+            </div>
+            <div id="invImportPreview" class="small"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-uin" id="btnRunInvImport" disabled onclick="submitInvBulkImportUI()"><i class="fas fa-upload me-1"></i> Impor Data Inventaris</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal Klasifikasi Penomoran Baku (Item #3) -->
     <div class="modal fade" id="modalKlasifikasi" tabindex="-1">
       <div class="modal-dialog">
@@ -1893,11 +2290,11 @@
     <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
     <script async defer src="https://accounts.google.com/gsi/client"></script>
 
-    <!-- SILabIPII v2.2.0 Modular App Scripts -->
-    <script defer src="js/config.js?v=2.2.0"></script>
-    <script defer src="js/turbo-api.js?v=2.2.0"></script>
-    <script defer src="js/struk-engine.js?v=2.2.0"></script>
-    <script defer src="js/app-core.js?v=2.2.0"></script>
-    <script defer src="js/app-modules.js?v=2.2.0"></script>
+    <!-- SILabIPII v2.3.0 Modular App Scripts -->
+    <script defer src="js/config.js?v=2.3.0"></script>
+    <script defer src="js/turbo-api.js?v=2.3.0"></script>
+    <script defer src="js/struk-engine.js?v=2.3.0"></script>
+    <script defer src="js/app-core.js?v=2.3.0"></script>
+    <script defer src="js/app-modules.js?v=2.3.0"></script>
   </body>
 </html>
